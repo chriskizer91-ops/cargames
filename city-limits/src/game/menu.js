@@ -30,6 +30,7 @@ export class Menu{
     else if(a==='steer'){s.steer=v;o.save();this.render();}
     else if(a==='perf'){s.perf=!s.perf;o.save();this.render();}
     else if(a==='studio'){o.studio(v==='1');this.render();}
+    else if(a==='tod'){o.tod(v);this.render();}
   }
   render(){
     const o=this.o,s=o.settings,chip=(a,v,l,on)=>`<button class="chip${on?' on':''}" data-a="${a}" data-v="${v}">${l}</button>`;
@@ -51,7 +52,8 @@ export class Menu{
       <div class="head">Driving</div>${row('Level',o.LEVELS.map(([id,n])=>chip('level',id,n,s.level===id)).join(''),lv?lv[2]:'')}
       ${row('Camera',CAMS.map(([id,n])=>chip('cam',id,n,s.cam===id)).join(''))}
       ${row('Units',chip('units','mph','MPH',s.units==='mph')+chip('units','kmh','KM/H',s.units==='kmh'))}
-      <div class="head">Graphics</div>${row('Quality',chip('quality','mobile','Mobile',s.quality==='mobile')+chip('quality','low','Low',s.quality==='low'),
+      <div class="head">Graphics</div>${row('Time of day',chip('tod','day','High noon',s.tod==='day')+chip('tod','golden','Golden hour',s.tod==='golden')+chip('tod','night','Full moon',s.tod==='night'),'T on a keyboard steps through them. At golden hour the town is just coming on; at noon it is all off.')}
+      ${row('Quality',chip('quality','mobile','Mobile',s.quality==='mobile')+chip('quality','low','Low',s.quality==='low'),
         'Shiftlight 3\'s two lightest levels. Mobile is made for phones; Low adds motion blur, a sharper reflection probe and more haze steps. Changing it reloads the page.')}
       ${(()=>{const st=o.studioOf&&o.studioOf(),on=!!+s.studio;
         const what=!st?'This car has no Studio model: it is the game\'s own either way.':st.state==='ready'?`This car: ${st.kind}, ${Math.round(st.tris).toLocaleString('en-US')} triangles.`:st.state==='building'?`This car\'s ${st.kind} model is being built (a few seconds).`:st.state==='failed'?'This car\'s Studio model could not be built here.':`This car has a ${st.kind} model.`;

@@ -38,6 +38,12 @@ Open `dist/city-limits.html` in a browser with WebGL2 (a phone held sideways, or
     "is this point on a road" (`RoadIndex.on`), nothing in the query makes garbage, and the rock mounds and the
     bog are only looked at near them: 60 to 95 microseconds a step, 15 to 45 collections a minute. The ground it
     gives is the same ground, bit for bit, at a million points (`tools/groundcheck.mjs`).
+- **Day and dusk** (Dec 2026): the game still opens on its full-moon night, and now has the two times of day Salt &
+  Sand and Mud Lab have beside theirs. **High noon**: the town switched off, the desert in sunlight, the salt white
+  on the horizon. **Golden hour**: the sun low in the west, long shadows, the windows and the neon just coming on,
+  your headlights on. MENU > Graphics > Time of day, or T on a keyboard; the choice is kept. The numbers are in
+  `src/game/env.js` (the sun, the sky and the haze are that engine's; the exposure is aimed a little higher for
+  the desert's dark earth).
 - **The Studio cars** (Dec 2026): every car at its most detailed, as Salt & Sand and Mud Lab's bay show them. The
   page carries no model of them: it carries the kit that builds them (`s2/`: Salt Mini Plus's `models/src` and Salt &
   Sand's own `s2Make`, 936 KB of text) and builds a car in a background worker the first time you drive it (4 to 10

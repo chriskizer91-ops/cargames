@@ -28,7 +28,7 @@ import {inTown} from '../world/clmap.js';
 import {TR} from '../world/terrain.js';
 import {qmat,mcol,mvec,add,norm,madd,sub,len,dot,clamp} from '../physics/math3.js';
 import * as HD from '../../build/hd.gen.js';
-import {FULL_MOON} from './env.js';
+import {TODS,TOD_IDS} from './env.js';
 import {Menu} from './menu.js';
 import {Sound} from './sound.js';
 import {Profile,DEALER} from './profile.js';
@@ -44,10 +44,13 @@ const COARSE=matchMedia('(pointer: coarse)').matches;
 /* ---------- settings ---------- */
 const DEFAULTS={quality:COARSE?'mobile':'low',mode:null,level:'middle',cam:'chase',units:'mph',volume:.8,touch:'auto',steer:'slide',hear:'bay',body:'fuller',scale:'auto',perf:false,flatsRec:null,
   /* the car drawn as its Studio model (s2.js): on for a laptop, off for a phone (about 100 MB of graphics memory a car) */
-  studio:COARSE?0:1};
+  studio:COARSE?0:1,
+  /* the time of day: 'night' (the full moon the game opens on), 'golden' or 'day' */
+  tod:'night'};
 const settings=(()=>{let s={};try{s=JSON.parse(localStorage.getItem('cl-settings')||'{}');}catch(e){}return Object.assign({},DEFAULTS,s);})();
 for(const k of Object.keys(DEFAULTS))if(Q.has(k))settings[k]=isNaN(+Q.get(k))?Q.get(k):+Q.get(k);
 if(!['mobile','low'].includes(settings.quality))settings.quality='mobile';
+if(!TODS[settings.tod])settings.tod='night';
 const save=()=>{if(Q.has('manual'))return;try{localStorage.setItem('cl-settings',JSON.stringify(settings));}catch(e){}};
 export const LEVELS=[['kids','Kids','Every helper on, extra grip, and it puts itself back on its wheels.'],['middle','Middle','Steering help, stability and traction control.'],
   ['real','Realistic','ABS and the automatic, nothing else.'],['sim','Sim','Everything real: load transfer, tripping in loose dirt, kerbs that catch, brake and shock fade, tyre pressure.']];
@@ -58,7 +61,7 @@ const say=t=>{bootMsg.textContent=t;};
 let R,W,GW,CR,studio,flatsView,hud,input,touch,cam,drs,menu,sound,flatsRun,PS;
 /* the game: the save, the garage, the challenges and the run at one, the town's jobs, the lights */
 let P=null,garage,CH,QL,quests=null,marks,run=null,ask=null,dismissed=null,objKey='';
-let car=null,carT=null,bi=0,state='boot',time=0,acc=0,camLast=null,frameMs=16,lastT=0,highBeam=false,flipT=0,lightsOn=true;
+let car=null,carT=null,bi=0,state='boot',time=0,acc=0,camLast=null,frameMs=16,lastT=0,highBeam=false,flipT=0,env=TODS[settings.tod],lightsOn=!!env.beams;
 /* parked: the handbrake on and nothing else (a held brake at a standstill would put the automatic in reverse) */
 const DT=1/240,IDLE={steer:0,thr:0,brk:0,hb:1,nos:false};
 
@@ -96,6 +99,7 @@ async function boot(){
     level:id=>{settings.level=id;save();car.setAssists(id);},
     quality:q=>{settings.quality=q;save();location.reload();},
     camera:m=>{cam.mode=CAM_MODES.indexOf(m);settings.cam=m;save();},
+    tod:id=>setTod(id),
     studio:on=>{settings.studio=on?1:0;save();studio.setOn(on);},studioOf:()=>car&&studio.status(car.build),
     volume:v=>{settings.volume=v;save();sound.setVolume(v);},
     hear:()=>{save();sound.configure(settings);},
@@ -117,10 +121,13 @@ async function boot(){
     /* step the physics only (no drawing) for t seconds */
     sim:(t,dt=1/60)=>{for(let k=0;k<t/dt;k++){const {ev}=step(dt);}},
     shot:()=>{frame(0,1/30);const gl=R.gl;gl.finish();const c=document.createElement('canvas');c.width=canvas.width;c.height=canvas.height;const g=c.getContext('2d');g.drawImage(canvas,0,0);g.drawImage(hudC,0,0);return c.toDataURL('image/png');},
-    toTitle,chooseMode,openGarage,studio,startChal:id=>startChal(CH.find(c=>c.id===id)),CH,get run(){return run;},get P(){return P;},get quests(){return quests;},garage,spawnRig,
+    toTitle,chooseMode,openGarage,studio,setTod,startChal:id=>startChal(CH.find(c=>c.id===id)),CH,get run(){return run;},get P(){return P;},get quests(){return quests;},garage,spawnRig,
     talk:who=>{const o=quests.offerOf(who);if(o)openDialog({who,q:o});}};
 }
 let autoInput=null;
+
+/* the time of day: the light the frame is lit with, whether your lamps are on, and the reflections start over */
+function setTod(id){if(!TODS[id])return;settings.tod=id;save();env=TODS[id];lightsOn=!!env.beams;if(R)R.probeFilled=0;}
 
 /* ---------- the car ---------- */
 function spawn(i,where){
@@ -302,6 +309,7 @@ function step(dt){
     if(inp.cam){cam.next();if(CAM_MODES[cam.mode]==='tv')cam.next();settings.cam=CAM_MODES[cam.mode];save();}
     if(inp.reset){resetCar();hud.message('RESET','#ffffff',1);}
     if(inp.high){highBeam=!highBeam;}
+    if(inp.env){setTod(TOD_IDS[(TOD_IDS.indexOf(settings.tod)+1)%TOD_IDS.length]);hud.message(env.name.toUpperCase(),'#9fd8ff',2);}
     if(inp.up)car.pt.shift(1);if(inp.down)car.pt.shift(-1);
     if(inp.perf){settings.perf=!settings.perf;save();}
     drive=inp;
@@ -379,7 +387,7 @@ function render(dt,ev){
   renderObj();
   const you=hdView();
   const D=carT.D;
-  R.render({time,dt,cam:c,cut:c.cut,env:FULL_MOON,flicker:FLICK(time),probePos:add(car.p,[0,.4,0]),dyn:L.dyn,headlights:L.headlights,
+  R.render({time,dt,cam:c,cut:c.cut,env,flicker:FLICK(time),probePos:add(car.p,[0,.4,0]),dyn:L.dyn,headlights:L.headlights,
     occ:[[car.p[0],car.p[1],car.p[2],car.cg[1],fw[0],fw[2],D.L/2,car.build.look.track/2+.15]],cars:[],hdcars:[you],shutter:.5,lensRain:0,led:null,debug:Q.get('debug')});
   CR.commit();
   const hs=state==='drive'?hudState():null;

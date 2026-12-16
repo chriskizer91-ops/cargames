@@ -15265,12 +15265,12 @@ void main(){vec4 q=uInvVP*vec4(vNdc,1.,1.);vec3 d=normalize(q.xyz/q.w-uCam);o=ve
     let d = Math.abs(x - c);
     return d <= w ? 1 : d >= w + e ? 0 : 0.5 + 0.5 * Math.cos((d - w) / e * PI);
   };
-  function profLine(K, L2, env) {
+  function profLine(K, L2, env2) {
     let n = Math.ceil(L2 * 200) + 2, T = new Float32Array(n).fill(NaN), put = (u, y) => {
       let i = Math.round(u * 200);
       if (i < 0 || i >= n) return;
       let o = T[i];
-      (o !== o || (env > 0 ? y > o : y < o)) && (T[i] = y);
+      (o !== o || (env2 > 0 ? y > o : y < o)) && (T[i] = y);
     }, seg = (a, b) => {
       let m = Math.max(1, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) * 400));
       for (let k = 0; k <= m; k++) put(a[0] + (b[0] - a[0]) * k / m, a[1] + (b[1] - a[1]) * k / m);
@@ -15906,10 +15906,10 @@ void main(){vec4 q=uInvVP*vec4(vNdc,1.,1.);vec3 d=normalize(q.xyz/q.w-uCam);o=ve
               this.tones.splice(v, 1);
               continue;
             }
-            let env = (age < o2.att ? age / o2.att : 1) * (age < o2.att + o2.hold ? 1 : Math.exp(-(age - o2.att - o2.hold) / o2.rel)), s = 0;
+            let env2 = (age < o2.att ? age / o2.att : 1) * (age < o2.att + o2.hold ? 1 : Math.exp(-(age - o2.att - o2.hold) / o2.rel)), s = 0;
             for (let q = 0; q < o2.f.length; q++)
               o2.ph[q] += o2.f[q], o2.ph[q] > 1 && (o2.ph[q] -= 1), s += o2.a[q] * o2.e[q] * Math.sin(TAU3 * o2.ph[q]), o2.e[q] *= o2.d[q];
-            mx += s * env * o2.lvl;
+            mx += s * env2 * o2.lvl;
           }
           if (this.iAct > 0) {
             let nb = this.iN * w2;
@@ -22256,7 +22256,63 @@ registerProcessor('digital-engine',DigitalEngine);`;
     bloom: 0.07,
     grade: [1.05, 1.04],
     moon: 1
+  }, GOLDEN_HOUR = {
+    name: "Golden Hour",
+    night: 0.3,
+    sunDir: N([-0.82, 0.13, -0.3]),
+    sunCol: [5.6, 3.15, 1.5],
+    sunSize: 0.016,
+    ambUp: [0.2, 0.23, 0.34],
+    ambDn: [0.13, 0.095, 0.065],
+    skyZen: [0.11, 0.24, 0.62],
+    skyHor: [0.8, 0.66, 0.58],
+    skyGlow: [0.08, 0.04, 0.03],
+    cloud: 0.3,
+    stars: 0,
+    fogCol: [0.46, 0.39, 0.34],
+    fogDen: 8e-4,
+    fogFall: 0.025,
+    fogAmb: [0.1, 0.085, 0.075],
+    wet: 0,
+    rain: 0,
+    puddles: 0,
+    lightsOn: 0.55,
+    lit: 0.25,
+    key: 0.2,
+    expoRange: [0.05, 8],
+    bloom: 0.05,
+    grade: [1.1, 1.06],
+    beams: 1
+  }, HIGH_NOON = {
+    name: "High Noon",
+    night: 0,
+    sunDir: N([-0.52, 0.5, -0.4]),
+    sunCol: [6.2, 5.8, 5.2],
+    sunSize: 95e-4,
+    ambUp: [0.58, 0.64, 0.76],
+    ambDn: [0.3, 0.22, 0.14],
+    skyZen: [0.18, 0.36, 0.95],
+    skyHor: [0.75, 0.88, 1.1],
+    skyGlow: [0, 0, 0],
+    cloud: 0.25,
+    stars: 0,
+    fogCol: [0.6, 0.7, 0.88],
+    fogDen: 11e-4,
+    fogFall: 0.02,
+    fogAmb: [0.44, 0.5, 0.58],
+    wet: 0,
+    rain: 0,
+    puddles: 0,
+    lightsOn: 0,
+    lit: 0.04,
+    key: 0.22,
+    expoRange: [0.02, 3],
+    bloom: 0.035,
+    grade: [1.04, 1.03],
+    beams: 0
   };
+  FULL_MOON.beams = 1;
+  var TODS = { day: HIGH_NOON, golden: GOLDEN_HOUR, night: FULL_MOON }, TOD_IDS = ["day", "golden", "night"];
 
   // src/game/menu.js
   var CAMS = [["chase", "Chase"], ["far", "Far"], ["hood", "Hood"], ["bumper", "Bumper"], ["cockpit", "Cockpit"]], Menu = class {
@@ -22274,7 +22330,7 @@ registerProcessor('digital-engine',DigitalEngine);`;
     }
     act(a, v) {
       let o = this.o, s = o.settings;
-      a === "resume" ? o.resume() : a === "garage" ? o.garage() : a === "chal" ? o.startChal(v) : a === "restart" ? o.restartChal() : a === "quit" ? o.quitChal() : a === "drop" ? (o.dropJob(), this.render()) : a === "title" ? o.title() : a === "reset" ? o.reset() : a === "go" ? o.goTo(o.places.find((p) => p.id === v)) : a === "level" ? (o.level(v), this.render()) : a === "quality" ? o.quality(v) : a === "cam" ? (o.camera(v), this.render()) : a === "units" ? (s.units = v, o.save(), this.render()) : a === "vol" ? (o.volume(+v), this.render()) : a === "hear" ? (s.hear = v, o.hear(), this.render()) : a === "body" ? (s.body = v, o.hear(), this.render()) : a === "touch" ? (s.touch = v, o.save(), this.render()) : a === "steer" ? (s.steer = v, o.save(), this.render()) : a === "perf" ? (s.perf = !s.perf, o.save(), this.render()) : a === "studio" && (o.studio(v === "1"), this.render());
+      a === "resume" ? o.resume() : a === "garage" ? o.garage() : a === "chal" ? o.startChal(v) : a === "restart" ? o.restartChal() : a === "quit" ? o.quitChal() : a === "drop" ? (o.dropJob(), this.render()) : a === "title" ? o.title() : a === "reset" ? o.reset() : a === "go" ? o.goTo(o.places.find((p) => p.id === v)) : a === "level" ? (o.level(v), this.render()) : a === "quality" ? o.quality(v) : a === "cam" ? (o.camera(v), this.render()) : a === "units" ? (s.units = v, o.save(), this.render()) : a === "vol" ? (o.volume(+v), this.render()) : a === "hear" ? (s.hear = v, o.hear(), this.render()) : a === "body" ? (s.body = v, o.hear(), this.render()) : a === "touch" ? (s.touch = v, o.save(), this.render()) : a === "steer" ? (s.steer = v, o.save(), this.render()) : a === "perf" ? (s.perf = !s.perf, o.save(), this.render()) : a === "studio" ? (o.studio(v === "1"), this.render()) : a === "tod" && (o.tod(v), this.render());
     }
     render() {
       let o = this.o, s = o.settings, chip = (a, v, l, on) => `<button class="chip${on ? " on" : ""}" data-a="${a}" data-v="${v}">${l}</button>`, row = (lab, chips, desc) => `<div class="row"><span class="lab">${lab}</span><div class="chips">${chips}</div>${desc ? `<span class="desc">${desc}</span>` : ""}</div>`, lv = o.LEVELS.find((l) => l[0] === s.level), P2 = o.profile(), run2 = o.run(), job = o.job(), M = o.MEDALS, mph = s.units !== "kmh", chals = o.challenges.map((c) => {
@@ -22292,7 +22348,8 @@ registerProcessor('digital-engine',DigitalEngine);`;
       <div class="head">Driving</div>${row("Level", o.LEVELS.map(([id, n]) => chip("level", id, n, s.level === id)).join(""), lv ? lv[2] : "")}
       ${row("Camera", CAMS.map(([id, n]) => chip("cam", id, n, s.cam === id)).join(""))}
       ${row("Units", chip("units", "mph", "MPH", s.units === "mph") + chip("units", "kmh", "KM/H", s.units === "kmh"))}
-      <div class="head">Graphics</div>${row(
+      <div class="head">Graphics</div>${row("Time of day", chip("tod", "day", "High noon", s.tod === "day") + chip("tod", "golden", "Golden hour", s.tod === "golden") + chip("tod", "night", "Full moon", s.tod === "night"), "T on a keyboard steps through them. At golden hour the town is just coming on; at noon it is all off.")}
+      ${row(
         "Quality",
         chip("quality", "mobile", "Mobile", s.quality === "mobile") + chip("quality", "low", "Low", s.quality === "low"),
         "Shiftlight 3's two lightest levels. Mobile is made for phones; Low adds motion blur, a sharper reflection probe and more haze steps. Changing it reloads the page."
@@ -23562,7 +23619,9 @@ registerProcessor('digital-engine',DigitalEngine);`;
     perf: !1,
     flatsRec: null,
     /* the car drawn as its Studio model (s2.js): on for a laptop, off for a phone (about 100 MB of graphics memory a car) */
-    studio: COARSE ? 0 : 1
+    studio: COARSE ? 0 : 1,
+    /* the time of day: 'night' (the full moon the game opens on), 'golden' or 'day' */
+    tod: "night"
   }, settings = (() => {
     let s = {};
     try {
@@ -23573,6 +23632,7 @@ registerProcessor('digital-engine',DigitalEngine);`;
   })();
   for (let k of Object.keys(DEFAULTS)) Q2.has(k) && (settings[k] = isNaN(+Q2.get(k)) ? Q2.get(k) : +Q2.get(k));
   ["mobile", "low"].includes(settings.quality) || (settings.quality = "mobile");
+  TODS[settings.tod] || (settings.tod = "night");
   var save = () => {
     if (!Q2.has("manual"))
       try {
@@ -23586,7 +23646,7 @@ registerProcessor('digital-engine',DigitalEngine);`;
     ["sim", "Sim", "Everything real: load transfer, tripping in loose dirt, kerbs that catch, brake and shock fade, tyre pressure."]
   ], canvas = $("view"), hudC = $("hud"), bootMsg = $("bootMsg"), say = (t) => {
     bootMsg.textContent = t;
-  }, R, W3, GW, CR, studio, flatsView, hud, input, touch, cam, drs, menu, sound, flatsRun, PS, P = null, garage, CH, QL, quests = null, marks, run = null, ask = null, dismissed = null, objKey = "", car = null, carT = null, bi = 0, state = "boot", time = 0, acc = 0, camLast = null, frameMs = 16, lastT = 0, highBeam = !1, flipT = 0, lightsOn = !0, DT = 1 / 240, IDLE = { steer: 0, thr: 0, brk: 0, hb: 1, nos: !1 };
+  }, R, W3, GW, CR, studio, flatsView, hud, input, touch, cam, drs, menu, sound, flatsRun, PS, P = null, garage, CH, QL, quests = null, marks, run = null, ask = null, dismissed = null, objKey = "", car = null, carT = null, bi = 0, state = "boot", time = 0, acc = 0, camLast = null, frameMs = 16, lastT = 0, highBeam = !1, flipT = 0, env = TODS[settings.tod], lightsOn = !!env.beams, DT = 1 / 240, IDLE = { steer: 0, thr: 0, brk: 0, hb: 1, nos: !1 };
   async function boot() {
     await new Promise((r) => setTimeout(r, 30));
     try {
@@ -23658,6 +23718,7 @@ registerProcessor('digital-engine',DigitalEngine);`;
       camera: (m) => {
         cam.mode = CAM_MODES.indexOf(m), settings.cam = m, save();
       },
+      tod: (id) => setTod(id),
       studio: (on) => {
         settings.studio = on ? 1 : 0, save(), studio.setOn(on);
       },
@@ -23718,6 +23779,7 @@ registerProcessor('digital-engine',DigitalEngine);`;
       chooseMode,
       openGarage,
       studio,
+      setTod,
       startChal: (id) => startChal(CH.find((c) => c.id === id)),
       CH,
       get run() {
@@ -23738,6 +23800,9 @@ registerProcessor('digital-engine',DigitalEngine);`;
     };
   }
   var autoInput = null;
+  function setTod(id) {
+    TODS[id] && (settings.tod = id, save(), env = TODS[id], lightsOn = !!env.beams, R && (R.probeFilled = 0));
+  }
   function spawn(i, where) {
     let prev = car;
     bi = i;
@@ -23935,7 +24000,7 @@ registerProcessor('digital-engine',DigitalEngine);`;
   function step(dt) {
     let inp = input.poll(dt), drive = IDLE;
     if (state === "drive")
-      inp.pause && pause(!0), inp.cam && (cam.next(), CAM_MODES[cam.mode] === "tv" && cam.next(), settings.cam = CAM_MODES[cam.mode], save()), inp.reset && (resetCar(), hud.message("RESET", "#ffffff", 1)), inp.high && (highBeam = !highBeam), inp.up && car.pt.shift(1), inp.down && car.pt.shift(-1), inp.perf && (settings.perf = !settings.perf, save()), drive = inp, autoInput && (drive = Object.assign({}, drive, autoInput(car, time))), !car.pt.e.launch && drive.brk > 0.5 && drive.thr > 0.3 && car.speed < 3 && !car.rev && car.pt.running && (drive = Object.assign({}, drive, { brk: 0, lock: !0 })), run && run.phase === "count" && (drive = { steer: 0, thr: 0, brk: 0, hb: 1, nos: !1 });
+      inp.pause && pause(!0), inp.cam && (cam.next(), CAM_MODES[cam.mode] === "tv" && cam.next(), settings.cam = CAM_MODES[cam.mode], save()), inp.reset && (resetCar(), hud.message("RESET", "#ffffff", 1)), inp.high && (highBeam = !highBeam), inp.env && (setTod(TOD_IDS[(TOD_IDS.indexOf(settings.tod) + 1) % TOD_IDS.length]), hud.message(env.name.toUpperCase(), "#9fd8ff", 2)), inp.up && car.pt.shift(1), inp.down && car.pt.shift(-1), inp.perf && (settings.perf = !settings.perf, save()), drive = inp, autoInput && (drive = Object.assign({}, drive, autoInput(car, time))), !car.pt.e.launch && drive.brk > 0.5 && drive.thr > 0.3 && car.speed < 3 && !car.rev && car.pt.running && (drive = Object.assign({}, drive, { brk: 0, lock: !0 })), run && run.phase === "count" && (drive = { steer: 0, thr: 0, brk: 0, hb: 1, nos: !1 });
     else if (state === "result" || state === "talk")
       drive = car.speed > 2.5 ? { steer: 0, thr: 0, brk: 0.45, hb: 0, nos: !1 } : IDLE;
     else if (state === "title" || state === "garage")
@@ -24026,7 +24091,7 @@ registerProcessor('digital-engine',DigitalEngine);`;
       dt,
       cam: c,
       cut: c.cut,
-      env: FULL_MOON,
+      env,
       flicker: FLICK(time),
       probePos: add(car.p, [0, 0.4, 0]),
       dyn: L2.dyn,
