@@ -13,7 +13,8 @@ for(let i=0;i<X.BUILDS.length;i++){const b=X.BUILDS[i];if(ids.length&&!ids.inclu
   let d=0,xs=0;for(let k=0;k<240*2;k++)v.step(DT,{steer:0,thr:0,brk:0,hb:0});
   // 60-0
   v.place([0,0,0],0);for(let k=0;k<240;k++)v.step(DT,{steer:0,thr:0,brk:0,hb:1});
-  v.v[0]=60/2.23694;for(const w of v.wheels)w.w=v.v[0]/w.R;xs=v.p[0];let k2=0;while(v.speed>.2&&k2<240*10){v.step(DT,{steer:0,thr:0,brk:1,hb:0});k2++;}d=v.p[0]-xs;
+  v.v[0]=60/2.23694;for(const w of v.wheels)w.w=v.v[0]/w.R;xs=v.p[0];let k2=0;/* (the car's speed is only worked out by a step: one first) */
+  do{v.step(DT,{steer:0,thr:0,brk:1,hb:0});k2++;}while(v.speed>.2&&k2<240*10);d=v.p[0]-xs;
   const s=v.spec,hp=s.peak?Math.round(s.peak.kw*1.341):0;
   console.log(b.id.padEnd(11),(hp+' hp').padEnd(8),'0-60',t60.toFixed(2).padStart(5),' 1/4',tq.toFixed(2),'@',vq.toFixed(0),' top',top.toFixed(0),'mph  60-0',(d*3.281).toFixed(0),'ft',nan?'NaN!':'',(Date.now()-t0)+'ms');
 }

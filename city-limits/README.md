@@ -16,6 +16,28 @@ Open `dist/city-limits.html` in a browser with WebGL2 (a phone held sideways, or
   `tools/build.mjs` (`build/hd.gen.js`). Four driving levels (Kids, Middle, Realistic, Sim), the
   Digital Engine's live synth for every engine, untouched, with Back Forty's "Fuller" tone after it and the
   "Like the bay" listener by default.
+- **The physics, brought up to Salt & Sand's and Mud Lab 22.4's** (Dec 2026). City Limits already drove on an
+  earlier copy of the physics those two use (Dirt Sleeper Mini 4's, `hd/40_physics.js`), so this is their later
+  work brought in, not a different engine. Driven normally, every car does exactly what it did, bit for bit
+  (`tools/physcheck.mjs`); what changed:
+  - *From Salt & Sand:* its `40_physics.js` and `41_ground.js` as they are. An automatic no longer sits banging
+    the limiter in a gear whose wheels won't stop spinning: after three hits, or half a second on it, it takes the
+    next gear, and doesn't drop straight back. A car tumbling fast in the air no longer spins itself up until the
+    numbers run out (a black screen): the tumble keeps the energy it had and tops out at six turns a second. A
+    launch off the trans-brake starts no higher than just under the limiter. And the step makes far less garbage.
+  - *From Mud Lab 22.4:* rollovers that roll like a car. A car on its side used to have its wheels still
+    "touching", so the springs threw it back into the air (the Rock & Mud set down on its side jumped 0.9 m and
+    never lay still). Past about 70 degrees between the car's up and the land's the wheels let go; between about
+    52 and 70 they take the weight gradually. The land's up is taken broadly (2.2 m each way round the car), and
+    only once the car leans, so a wheel on a rock face still pushes. The other side of that: a car that gets
+    further over than that in the air is no longer bounced back onto its wheels by one tyre.
+  - *The ground under it, City Limits' own:* a physics step asks the world for the ground about 80 times (every
+    tyre, across its footprint), and each answer looked through every road point within 30 m and made a `Map` and
+    a few objects doing it: a step cost 250 to 560 microseconds on the desert against 10 to 15 on a flat plane,
+    and the collector ran 400 to 850 times in a minute's driving. The roads now have a second, tight hash for
+    "is this point on a road" (`RoadIndex.on`), nothing in the query makes garbage, and the rock mounds and the
+    bog are only looked at near them: 60 to 95 microseconds a step, 15 to 45 collections a minute. The ground it
+    gives is the same ground, bit for bit, at a million points (`tools/groundcheck.mjs`).
 - **Car drawing:** `src/render/hdcar.js` and `glsl/hdcar.js` draw the Dirt Sleeper meshes in Shiftlight's
   light (every Dirt Sleeper material, mud, liveries, plus a glow strip and underglow).
 - **The world:** `src/world/clmap.js` + `clcity.js` (Shift City's generator made small: 6 x 6 blocks inside
@@ -76,9 +98,12 @@ in one file.
 ```
 npm install
 node tools/build.mjs                 # dist/city-limits.html
-node tools/proving.js [ids]          # 0-60, quarter mile, top speed on flat tarmac
+node tools/proving.js [ids]          # 0-60, quarter mile, top speed, 60-0 on flat tarmac
 node tools/drive_check.mjs [ids] [level]   # robots on every road: distance, stuck, rolls, NaNs
 node tools/worldcheck.mjs            # world sizes, timings, ground samples
+node tools/physcheck.mjs olddir [ids] [level]   # two copies of hd/ stepped side by side: where they first differ
+node tools/crash_check.mjs [ids] [olddir]   # a rollover, a car set on its side, a long tumbling fall, measured
+node tools/groundcheck.mjs [oldsrc] [points]   # the ground against an older checkout's src/, bit for bit
 node tools/tour.mjs dir places|cars  # screenshots (headless, software GL: slow)
 node tools/cars.mjs dir ids yaw      # the cars on the title spot, no HUD
 node tools/phone.mjs dir             # a Pixel 7a held sideways: title and touch controls

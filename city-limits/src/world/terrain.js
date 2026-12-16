@@ -17,6 +17,7 @@ import {W} from './kit.js';
 import {glyphPixels} from '../ui/font.js';
 import {EDGE,EXIT_HW,inTown} from './clmap.js';
 import {FLATS} from './flats.js';
+import {hyp2} from './hyp.js';
 
 export const TR={HALF:1800,CELL:8,R1:FLATS.R1,BLEND:320};
 const NC=Math.round(TR.HALF*2/TR.CELL),NV=NC+1;
@@ -42,7 +43,7 @@ export const MOUNDS=(()=>{const R=rng(4711),out=[];const cx=FIELD.x,cy=FIELD.y;
   for(let k=0;k<22;k++){const a=R()*Math.PI*2,r=Math.sqrt(R())*70,x=cx+Math.cos(a)*r,y=cy+Math.sin(a)*r,rad=3+R()*5,h=.8+R()*2.2;
     if(out.some(m=>Math.hypot(m.x-x,m.y-y)<(m.rad+rad)*.7))continue;out.push({x,y,rad,h,seed:R()});}
   return out;})();
-const moundH=(m,x,y)=>{const d=Math.hypot(x-m.x,y-m.y)/m.rad;if(d>=1)return 0;const t=1-d*d;return m.h*t*t*(1.6-.6*t)*(1+.08*Math.sin((x-m.x)*2.1+m.seed*9)*Math.sin((y-m.y)*1.7));};
+const moundH=(m,x,y)=>{const d=hyp2(x-m.x,y-m.y)/m.rad;if(d>=1)return 0;const t=1-d*d;return m.h*t*t*(1.6-.6*t)*(1+.08*Math.sin((x-m.x)*2.1+m.seed*9)*Math.sin((y-m.y)*1.7));};
 
 /* the natural ground at a map point, before any road is graded through it */
 export function natural(x,y){
@@ -108,23 +109,49 @@ class Road{
   }
 }
 /* a spatial hash of road points, for "which road is here" */
-const HC=24;
+const HC=24,HT=8;
 class RoadIndex{
   constructor(roads){this.roads=roads;this.cells=new Map();
     roads.forEach((r,ri)=>{for(let i=0;i<r.N;i++){const reach=r.hw+26;const x=r.x[i],y=r.y[i];
       for(let cx=Math.floor((x-reach)/HC);cx<=Math.floor((x+reach)/HC);cx++)for(let cy=Math.floor((y-reach)/HC);cy<=Math.floor((y+reach)/HC);cy++){
-        const k=cx*100003+cy;let a=this.cells.get(k);if(!a)this.cells.set(k,a=[]);a.push(ri*65536+i);}}});}
-  /* the nearest point of each road near (x, y): [{road, i, t, d (signed, left +), h}] */
-  near(x,y,out=[]){out.length=0;const a=this.cells.get(Math.floor(x/HC)*100003+Math.floor(y/HC));if(!a)return out;
-    const best=new Map();
-    for(const code of a){const ri=code>>>16,i=code&65535,r=this.roads[ri],dx=x-r.x[i],dy=y-r.y[i],d2=dx*dx+dy*dy,b=best.get(ri);if(!b||d2<b.d2)best.set(ri,{i,d2});}
-    for(const [ri,{i}] of best){const r=this.roads[ri];
+        const k=cx*100003+cy;let a=this.cells.get(k);if(!a)this.cells.set(k,a=[]);a.push(ri*65536+i);}}});
+    for(const [k,a] of this.cells)this.cells.set(k,Int32Array.from(a));
+    /* a second, tight hash for "is this point ON a road" (on(), below): 8 m cells, each holding only the points
+       within a road's half-width + 4 m of it */
+    this.tight=new Map();
+    roads.forEach((r,ri)=>{for(let i=0;i<r.N;i++){const reach=r.hw+4;const x=r.x[i],y=r.y[i];
+      for(let cx=Math.floor((x-reach)/HT);cx<=Math.floor((x+reach)/HT);cx++)for(let cy=Math.floor((y-reach)/HT);cy<=Math.floor((y+reach)/HT);cy++){
+        const k=cx*100003+cy;let a=this.tight.get(k);if(!a)this.tight.set(k,a=[]);a.push(ri*65536+i);}}});
+    for(const [k,a] of this.tight)this.tight.set(k,Int32Array.from(a));}
+  /* the nearest point of each road near (x, y): [{road, i, t, d (signed, left +), h}].
+     The physics asks this about 25,000 times a second (every tyre's ground, three heights each), so it makes no
+     garbage: a cell's points are already grouped by road (they were put in road by road), so the nearest of each
+     road is found in one pass with no Map, and the answers are written into records that belong to the list handed
+     in (good until near() is next called with that list). The sums are the same sums in the same order. */
+  near(x,y,out=[]){return this._nearest(this.cells.get(Math.floor(x/HC)*100003+Math.floor(y/HC)),x,y,out);}
+  /* the same answer as near() for every road the point is within half-width + 0.4 m of (which is all the ground under
+     a tyre asks), from the tight hash: off the roads its cell is empty, and on one it holds a dozen points, not the
+     forty to a hundred near() looks through. Why it is the same answer: a point that near to a road's line is within
+     half-width + 2.4 m of the nearest of the road's points (they are 2 m apart), so that point and every point nearer
+     are in the tight cell too, in the same order; and a road whose nearest point is NOT in the tight cell is more
+     than half-width + 4 m from every one of its points, so its line is further off than half-width + 0.4 m. Roads
+     further off than that may be missing or answered differently: don't use on() to ask how far a road is.
+     tools/groundcheck.mjs holds the ground it gives to near()'s, bit for bit. */
+  on(x,y,out=[]){return this._nearest(this.tight.get(Math.floor(x/HT)*100003+Math.floor(y/HT)),x,y,out);}
+  _nearest(a,x,y,out){
+    if(!a){out.length=0;return out;}
+    const pool=out._pool||(out._pool=[]),roads=this.roads,L=a.length;let n=0;
+    for(let k=0;k<L;){
+      const ri=a[k]>>>16,r=roads[ri],rx=r.x,ry=r.y;let i=a[k]&65535,bx=x-rx[i],by=y-ry[i],bd=bx*bx+by*by;k++;
+      for(;k<L&&(a[k]>>>16)===ri;k++){const c=a[k]&65535,cx=x-rx[c],cy=y-ry[c],d2=cx*cx+cy*cy;if(d2<bd){bd=d2;i=c;}}
       /* project onto the segment toward the nearer neighbour */
-      let j=r.idx(i+1);const dx=x-r.x[i],dy=y-r.y[i];if((r.x[j]-r.x[i])*dx+(r.y[j]-r.y[i])*dy<0){j=r.idx(i-1);}
-      const ex=r.x[j]-r.x[i],ey=r.y[j]-r.y[i],el=Math.hypot(ex,ey)||1,t=clamp((dx*ex+dy*ey)/(el*el),0,1);
-      const px=r.x[i]+ex*t,py=r.y[i]+ey*t,qx=x-px,qy=y-py,side=(ex*qy-ey*qx)>=0?1:-1,d=Math.hypot(qx,qy)*side;
+      let j=r.idx(i+1);const dx=x-rx[i],dy=y-ry[i];if((rx[j]-rx[i])*dx+(ry[j]-ry[i])*dy<0){j=r.idx(i-1);}
+      const ex=rx[j]-rx[i],ey=ry[j]-ry[i],el=hyp2(ex,ey)||1,t=clamp((dx*ex+dy*ey)/(el*el),0,1);
+      const px=rx[i]+ex*t,py=ry[i]+ey*t,qx=x-px,qy=y-py,side=(ex*qy-ey*qx)>=0?1:-1,d=hyp2(qx,qy)*side;
       const h=r.h[i]+(r.h[j]-r.h[i])*t,s=(i+(j>i||(r.closed&&j===0&&i===r.N-1)?t:-t))*r.ds;
-      out.push({road:r,ri,i,j,t,d,h,s});}
+      const q=pool[n]||(pool[n]={road:null,ri:0,i:0,j:0,t:0,d:0,h:0,s:0});
+      q.road=r;q.ri=ri;q.i=i;q.j=j;q.t=t;q.d=d;q.h=h;q.s=s;n++;}
+    out.length=n;for(let k=0;k<n;k++)out[k]=pool[k];
     return out;}
 }
 
@@ -382,15 +409,26 @@ export function gridHeight(G,x,y){
 export function groundHeight(G,x,y){const g=gridHeight(G,x,y);let h=g;for(const m of MOUNDS)if(Math.abs(x-m.x)<m.rad&&Math.abs(y-m.y)<m.rad)h=Math.max(h,g+moundH(m,x,y));return h;}
 /* everything the car can stand on in the desert: the road it's on (exact profile), a jump, the rock
    mounds, else the grid; and what it's made of */
+const ROAD_SURF={asphalt:'asphalt',gravel:'gravel',dirt:'dirt',trail:'trail'};
+const SALT2=(TR.R1-81)*(TR.R1-81),BOG2=(BOG.r+1)*(BOG.r+1);
+const MBOX={n:-1,x0:0,x1:0,y0:0,y1:0};
+function moundBox(){MBOX.n=MOUNDS.length;MBOX.x0=MBOX.y0=1e9;MBOX.x1=MBOX.y1=-1e9;
+  for(const m of MOUNDS){MBOX.x0=Math.min(MBOX.x0,m.x-m.rad);MBOX.x1=Math.max(MBOX.x1,m.x+m.rad);MBOX.y0=Math.min(MBOX.y0,m.y-m.rad);MBOX.y1=Math.max(MBOX.y1,m.y+m.rad);}}
 export function desertGround(G,x,y,out,tmp,noJumps){
   let h=gridHeight(G,x,y),surf='dirt',road=null;
-  for(const q of G.index.near(x,y,tmp))if(Math.abs(q.d)<q.road.hw+.4){if(!road||q.road.kind==='asphalt'){road=q;}}
-  if(road){h=road.h;surf={asphalt:'asphalt',gravel:'gravel',dirt:'dirt',trail:'trail'}[road.road.kind];}
-  if(!noJumps)for(const J of G.jumps){const dx=x-J.ox,dy=y-J.oy,u=dx*J.dx+dy*J.dy,v=-dx*J.dy+dy*J.dx;if(u>0&&u<J.L&&Math.abs(v)<J.hw){const p=jumpProfile(J,u,v);if(p>0){h+=p;surf='dirt';}}}
-  for(const m of MOUNDS){if(Math.abs(x-m.x)>=m.rad||Math.abs(y-m.y)>=m.rad)continue;const k=moundH(m,x,y);if(k>0){h=Math.max(h,gridHeight(G,x,y)+k);surf='rock';}}
+  const near=G.index.on(x,y,tmp);
+  for(let k=0;k<near.length;k++){const q=near[k];if(Math.abs(q.d)<q.road.hw+.4){if(!road||q.road.kind==='asphalt'){road=q;}}}
+  if(road){h=road.h;surf=ROAD_SURF[road.road.kind];}
+  if(!noJumps)for(let k=0;k<G.jumps.length;k++){const J=G.jumps[k],dx=x-J.ox,dy=y-J.oy,u=dx*J.dx+dy*J.dy,v=-dx*J.dy+dy*J.dx;if(u>0&&u<J.L&&Math.abs(v)<J.hw){const p=jumpProfile(J,u,v);if(p>0){h+=p;surf='dirt';}}}
+  /* (the mounds all stand in one field: nothing to look through anywhere else) */
+  if(MBOX.n!==MOUNDS.length)moundBox();
+  if(x>MBOX.x0&&x<MBOX.x1&&y>MBOX.y0&&y<MBOX.y1)
+    for(let i=0;i<MOUNDS.length;i++){const m=MOUNDS[i];if(Math.abs(x-m.x)>=m.rad||Math.abs(y-m.y)>=m.rad)continue;const k=moundH(m,x,y);if(k>0){h=Math.max(h,gridHeight(G,x,y)+k);surf='rock';}}
   if(!road&&surf==='dirt'){
-    const r=Math.hypot(x,y);if(r>TR.R1-80)surf='salt';
-    else{const db=Math.hypot(x-BOG.x,y-BOG.y);if(db<BOG.r)surf='mud';
+    /* (the exact distances are only worked out within a metre of where they decide anything) */
+    const r2=x*x+y*y,bx=x-BOG.x,by=y-BOG.y;
+    if(r2>SALT2&&hyp2(x,y)>TR.R1-80)surf='salt';
+    else{if(bx*bx+by*by<BOG2&&hyp2(bx,by)<BOG.r)surf='mud';
       else if(y<-500&&y>-1250&&Math.abs(y-washY(x))<WASH.w*1.2)surf='sand';}}
   out.y=h;out.surf=surf;return out;
 }

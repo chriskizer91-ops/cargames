@@ -8,6 +8,7 @@ import {Chunked,rng} from '../render/mesh.js';
 import {buildCityMap,baseGround,inTown,EDGE,RING,GRID,CORNER,EXIT_HW,ROADS} from './clmap.js';
 import {buildTown} from './clcity.js';
 import {buildDesert,desertGround,gridHeight,TR,BOG,MOUNDS,FIELD,jumpProfile} from './terrain.js';
+import {hyp3} from './hyp.js';
 import {FLATS,flatsHeight,rampsIn,rampHeight} from './flats.js';
 
 const CELL=16;
@@ -50,7 +51,7 @@ export function buildWorld(){
     let gx=(hx-q1.y)/e,gy=(hy-q1.y)/e;
     /* a kerb is a step, not a slope: the physics finds its face with the tyre's edge catch */
     if(Math.abs(hx-q1.y)>.06)gx=0;if(Math.abs(hy-q1.y)>.06)gy=0;
-    const l=Math.hypot(gx,1,gy);out.y=q1.y;out.n[0]=-gx/l;out.n[1]=1/l;out.n[2]=gy/l;
+    const l=hyp3(gx,1,gy);out.y=q1.y;out.n[0]=-gx/l;out.n[1]=1/l;out.n[2]=gy/l;
     let s=q1.surf;if(s==='dirt'&&out.n[1]<.84)s='rock';out.surf=s;
     return out;
   }

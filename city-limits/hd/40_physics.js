@@ -9,14 +9,54 @@
    Vectors are 3-arrays, quaternions [x,y,z,w], matrices row-major 3x3. Body axes: +x forward, +y up,
    +z right.
    ===================================================================================== */
+/* Math.hypot for 2, 3 and 4 numbers worked out as V8 works it out (its MathHypot builtin: the largest magnitude, each
+   number scaled by it, Kahan's compensated sum, the root times the largest; Infinity before NaN before 0), so the very
+   same bits, without the array V8 makes for the arguments on every call (the garbage it made here, hundreds of calls a
+   step). Checked against Math.hypot over 10.5 million random numbers of every size, the edges (+-0, subnormals,
+   +-Infinity, NaN) among them, in Node and in Chromium, cold and optimised: no difference at all. The physics' own
+   proof (tools/physcheck.js, tools/proving.js) runs through them */
+/* V8's Math.hypot (builtins/math.tq MathHypot) for 2, 3 and 4 numbers, without the array V8 allocates per call */
+function hyp2(a,b){let nan=false,mx=0,x=0,y=0;
+  if(a!==a)nan=true;else{x=Math.abs(a);if(x>mx)mx=x;}
+  if(b!==b)nan=true;else{y=Math.abs(b);if(y>mx)mx=y;}
+  if(mx===Infinity)return Infinity;if(nan)return NaN;if(mx===0)return 0;
+  let s=0,c=0,n,u,p;
+  n=x/mx;u=n*n-c;p=s+u;c=(p-s)-u;s=p;
+  n=y/mx;u=n*n-c;p=s+u;c=(p-s)-u;s=p;
+  return Math.sqrt(s)*mx;}
+function hyp3(a,b,d){let nan=false,mx=0,x=0,y=0,z=0;
+  if(a!==a)nan=true;else{x=Math.abs(a);if(x>mx)mx=x;}
+  if(b!==b)nan=true;else{y=Math.abs(b);if(y>mx)mx=y;}
+  if(d!==d)nan=true;else{z=Math.abs(d);if(z>mx)mx=z;}
+  if(mx===Infinity)return Infinity;if(nan)return NaN;if(mx===0)return 0;
+  let s=0,c=0,n,u,p;
+  n=x/mx;u=n*n-c;p=s+u;c=(p-s)-u;s=p;
+  n=y/mx;u=n*n-c;p=s+u;c=(p-s)-u;s=p;
+  n=z/mx;u=n*n-c;p=s+u;c=(p-s)-u;s=p;
+  return Math.sqrt(s)*mx;}
+function hyp4(a,b,d,e){let nan=false,mx=0,x=0,y=0,z=0,w=0;
+  if(a!==a)nan=true;else{x=Math.abs(a);if(x>mx)mx=x;}
+  if(b!==b)nan=true;else{y=Math.abs(b);if(y>mx)mx=y;}
+  if(d!==d)nan=true;else{z=Math.abs(d);if(z>mx)mx=z;}
+  if(e!==e)nan=true;else{w=Math.abs(e);if(w>mx)mx=w;}
+  if(mx===Infinity)return Infinity;if(nan)return NaN;if(mx===0)return 0;
+  let s=0,c=0,n,u,p;
+  n=x/mx;u=n*n-c;p=s+u;c=(p-s)-u;s=p;
+  n=y/mx;u=n*n-c;p=s+u;c=(p-s)-u;s=p;
+  n=z/mx;u=n*n-c;p=s+u;c=(p-s)-u;s=p;
+  n=w/mx;u=n*n-c;p=s+u;c=(p-s)-u;s=p;
+  return Math.sqrt(s)*mx;}
+
 const G=9.81,RHO=1.2;
 const F3=()=>new Float64Array(3);
 const v3dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2];
 const v3cross=(o,a,b)=>{const x=a[1]*b[2]-a[2]*b[1],y=a[2]*b[0]-a[0]*b[2],z=a[0]*b[1]-a[1]*b[0];o[0]=x;o[1]=y;o[2]=z;return o;};
-const v3norm=(o,a)=>{const l=Math.hypot(a[0],a[1],a[2])||1;o[0]=a[0]/l;o[1]=a[1]/l;o[2]=a[2]/l;return o;};
-/* m v and m^T v */
-const m3v=(o,m,x,y,z)=>{o[0]=m[0]*x+m[1]*y+m[2]*z;o[1]=m[3]*x+m[4]*y+m[5]*z;o[2]=m[6]*x+m[7]*y+m[8]*z;return o;};
-const m3tv=(o,m,x,y,z)=>{o[0]=m[0]*x+m[3]*y+m[6]*z;o[1]=m[1]*x+m[4]*y+m[7]*z;o[2]=m[2]*x+m[5]*y+m[8]*z;return o;};
+const v3norm=(o,a)=>{const l=hyp3(a[0],a[1],a[2])||1;o[0]=a[0]/l;o[1]=a[1]/l;o[2]=a[2]/l;return o;};
+/* m a and m^T a, the vector a an array (read whole before o is written, so o may be a). Not three numbers: a
+   number handed to a call the compiler doesn't inline is boxed (a few bytes of garbage each), and a step made
+   hundreds of such calls, so the step's numbers go to calls in arrays (or, for the tyre, in an object) */
+const m3va=(o,m,a)=>{const x=a[0],y=a[1],z=a[2];o[0]=m[0]*x+m[1]*y+m[2]*z;o[1]=m[3]*x+m[4]*y+m[5]*z;o[2]=m[6]*x+m[7]*y+m[8]*z;return o;};
+const m3tva=(o,m,a)=>{const x=a[0],y=a[1],z=a[2];o[0]=m[0]*x+m[3]*y+m[6]*z;o[1]=m[1]*x+m[4]*y+m[7]*z;o[2]=m[2]*x+m[5]*y+m[8]*z;return o;};
 function qToM(m,q){
   const x=q[0],y=q[1],z=q[2],w=q[3];
   m[0]=1-2*(y*y+z*z);m[1]=2*(x*y-z*w);m[2]=2*(x*z+y*w);
@@ -24,19 +64,24 @@ function qToM(m,q){
   m[6]=2*(x*z-y*w);m[7]=2*(y*z+x*w);m[8]=1-2*(x*x+y*y);return m;
 }
 /* turn q by the angular velocity w for dt, in place */
+/* (rad/s: where the spin's step turns careful, and the most it can tumble: about six turns a second) */
+const SPIN_SAFE=10,SPIN_MAX=38;
 function qStep(q,w,dt){
   const a0=w[0]*dt*.5,a1=w[1]*dt*.5,a2=w[2]*dt*.5,b0=q[0],b1=q[1],b2=q[2],b3=q[3];
-  const x=b0+(a0*b3+a1*b2-a2*b1),y=b1+(-a0*b2+a1*b3+a2*b0),z=b2+(a0*b1-a1*b0+a2*b3),w2=b3+(-a0*b0-a1*b1-a2*b2),l=Math.hypot(x,y,z,w2)||1;
+  const x=b0+(a0*b3+a1*b2-a2*b1),y=b1+(-a0*b2+a1*b3+a2*b0),z=b2+(a0*b1-a1*b0+a2*b3),w2=b3+(-a0*b0-a1*b1-a2*b2),l=hyp4(x,y,z,w2)||1;
   q[0]=x/l;q[1]=y/l;q[2]=z/l;q[3]=w2/l;return q;
 }
-function qFromAxis(q,ax,ang){const s=Math.sin(ang/2),l=Math.hypot(ax[0],ax[1],ax[2])||1;q[0]=ax[0]/l*s;q[1]=ax[1]/l*s;q[2]=ax[2]/l*s;q[3]=Math.cos(ang/2);return q;}
+function qFromAxis(q,ax,ang){const s=Math.sin(ang/2),l=hyp3(ax[0],ax[1],ax[2])||1;q[0]=ax[0]/l*s;q[1]=ax[1]/l*s;q[2]=ax[2]/l*s;q[3]=Math.cos(ang/2);return q;}
 
 /* ---------- the tyre: one combined-slip curve rising to a peak and falling away to a sliding plateau,
-   with load sensitivity. Returns the forces and the stiffness the wheel solver needs ---------- */
+   with load sensitivity. Returns the forces and the stiffness the wheel solver needs. The load, the slip
+   ratio, the slip angle's tangent and the grip multiplier come in on a ({Fz, kap, tanA, mu}), not as
+   numbers handed to the call (see m3va) ---------- */
 const TYRE_DEFAULT={mu:1.1,kPk:.11,aPk:.15,slide:.78,slideW:.55,loadSens:.12,fz0:3600};
-function tyreForce(t,Fz,kap,tanA,muMul,out){
+function tyreForce(t,a,out){
+  const Fz=a.Fz,kap=a.kap,tanA=a.tanA,muMul=a.mu;
   if(Fz<=0){out.fx=0;out.fy=0;out.dk=0;out.sg=0;return out;}
-  const lf=Math.max(.6,1-t.loadSens*(Fz/t.fz0-1)),m=t.mu*muMul*lf*Fz,sx=kap/t.kPk,sy=tanA/Math.tan(t.aPk),sg=Math.hypot(sx,sy);
+  const lf=Math.max(.6,1-t.loadSens*(Fz/t.fz0-1)),m=t.mu*muMul*lf*Fz,sx=kap/t.kPk,sy=tanA/Math.tan(t.aPk),sg=hyp2(sx,sy);
   out.sg=sg;
   if(sg<1e-6){out.fx=2*m*sx;out.fy=-2*m*sy;out.dk=2*m/t.kPk;return out;}
   let f2,fp;
@@ -63,9 +108,12 @@ class Powertrain{
   /* e: a Digital Engine spec. o: {drive 'RWD'|'FWD'|'AWD', clutch (N m), engage (s), diff {pre,acc,dec,...}, and the driven
      wheels' Iw, R and tyre mu}. Each wheel carries its own R and Iw for when it rolls free */
   constructor(e,o){
+    /* the gear the automatic pulls away in: first, or a working gear on a box with crawler gears (the semi, the tractor) */
+    this.g0=e.startG||1;
     this.e=e;this.o=o;this.drv=o.drive==='FWD'?DRV_FWD:o.drive==='AWD'?DRV_AWD:DRV_RWD;this.drvAll=this.drv;this.upRpm=optimalShifts(e);
     this.st='off';this.t=0;this.we=0;this.rpm=0;this.gear=1;this.shiftT=0;this.shiftTo=1;this.engage=0;this.locked=false;this.boost=0;
     this.nos=e.nosKw?1:0;this.nosOn=false;this.cutT=0;this.cutFrac=0;this.thr=0;this.thrSnd=0;this.load=0;this.thrPrev=0;
+    this.limT=0;this.limN=0;this.limQ=0;this.limOn=false;this.spinUpT=0;
     this.launching=false;this.launchW=0;this.launchT=0;this.hold=false;this.rev=false;this.revT=0;this.twostep=false;this.tcMul=1;this.tcOn=false;this.etcOn=false;
     this.sinceShift=1;this.shiftGrade=null;this.events=[];this.lopeT=0;this.rpmOut=0;this.Te=0;this.Tdrv=0;this.tcCap=1e9;this.lo=1;this.auto=true;this.partShift=false;this.dslip=0;
     this.snd={};
@@ -73,7 +121,7 @@ class Powertrain{
   get running(){return this.st==='run'||this.st==='catch';}
   start(){if(this.st==='off'||this.st==='stopping'){this.st='crank';this.t=0;}}
   stop(){if(this.st!=='off')this.st='stopping';}
-  shift(dir){
+  shift(dir){this.limT=0;this.limN=0;
     const e=this.e;if(this.shiftT>0||this.rev||!this.running)return false;
     const to=this.gear+dir;if(to<1||to>e.nG)return false;
     this.shiftTo=to;this.shiftT=e.shiftT;this.engage=0;this.locked=false;this.sinceShift=0;
@@ -88,12 +136,12 @@ class Powertrain{
     const e=this.e;
     /* the race game's box (partShift), stopped or crawling with the clutch out in a high gear: into first, as a
        driver would at the lights (without this a car that came to rest in third had to pull away in third) */
-    if(this.partShift&&this.gear>1&&!this.locked&&this.engage<.95&&Math.abs(this.vW||0)<2&&this.shiftT<=0&&!this.rev&&this.running&&!this.hold){this.gear=1;this.sinceShift=0;return;}
+    if(this.partShift&&this.gear!==this.g0&&!this.locked&&this.engage<.95&&Math.abs(this.vW||0)<(e.mach?Math.min(2,1.2*e.idle*TAU/60/(e.gears[this.g0-1]*e.fd*(this.lo||1))*this.o.R):2)&&this.shiftT<=0&&!this.rev&&this.running&&!this.hold){this.gear=1;this.sinceShift=0;return;}
     if(this.shiftT>0||this.rev||air||this.sinceShift<.3||this.engage<.95||!this.running)return;
     if(this.partShift)return this._autoShift2(brk,holdGear);
     const g=this.gear,rpm=this.rpm;
     if(this.locked&&g<e.nG&&(!holdGear&&rpm>this.upRpm[g-1]||rpm>e.limiterRpm-80)&&this.thr>.3){this.shift(1);return;}
-    if(g>1&&(!holdGear||rpm<e.idle*1.6)){const after=rpm*e.gears[g-2]/e.gears[g-1];
+    if(g>this.g0&&(!holdGear||rpm<e.idle*1.6)){const after=rpm*e.gears[g-2]/e.gears[g-1];
       if(after<this.upRpm[g-2]*.88&&(rpm<e.redline*.5||brk>.3&&after<e.redline*.86)&&this.sinceShift>.45)this.shift(-1);}
   }
   /* the race game's automatic (partShift): it upshifts early at light throttle and at the optimal point when
@@ -103,11 +151,15 @@ class Powertrain{
   _autoShift2(brk,holdGear){
     const e=this.e,g=this.gear,rpm=this.rpm,thr=this.thr,top=this.maxG||e.nG;
     /* hold the gear while the wheels are really spinning (the limiter catches the revs) and shift once they hook up;
-       with overdrive off (maxG) it holds out of the top gear */
-    if(this.locked&&g<top&&!(this.dslip>.5)&&(rpm>e.limiterRpm-80||!holdGear&&thr>.05&&rpm>this.shiftAt(g,thr))){this.shift(1);return;}
+       with overdrive off (maxG) it holds out of the top gear. A car with far more power than grip never hooks up:
+       after three hits on the limiter (or half a second on it) it takes the next gear anyway, as a real box does on its
+       output speed (the Rock & Mud used to stutter off the line, banging the limiter in first for two seconds) */
+    if(this.locked&&g<top&&(!(this.dslip>.5)||this.limN>=3||this.limT>.5)&&(rpm>e.limiterRpm-80||!holdGear&&thr>.05&&rpm>this.shiftAt(g,thr))){
+      const spun=this.dslip>.5;this.shift(1);if(spun)this.spinUpT=3;return;}
     /* never down a gear while the driven wheels spin (it only spins them harder), nor within a second of going
        up one unless the engine is lugging: a box that hunts up and down through wheelspin gets nowhere */
-    if(g>1&&!(this.dslip>.2)&&(this.sinceShift>1||rpm<e.idle*1.3)&&(!holdGear||rpm<e.idle*1.6)){
+    /* (and not straight back into the gear it just left because the wheels were spinning in it) */
+    if(g>this.g0&&!(this.dslip>.2)&&!(this.spinUpT>0&&rpm>e.idle*1.3)&&(this.sinceShift>1||rpm<e.idle*1.3)&&(!holdGear||rpm<e.idle*1.6)){
       const after=rpm*e.gears[g-2]/e.gears[g-1],back=this.shiftAt(g-1,thr);
       if(after<back*.9&&after<e.limiterRpm-300&&(rpm<Math.max(e.idle*1.6,back*.55)||thr>.85&&rpm<e.redline*.55||brk>.3&&after<e.redline*.86))this.shift(-1);
     }
@@ -116,7 +168,17 @@ class Powertrain{
   isDrv(i){const d=this.drv;for(let k=0;k<d.length;k++)if(d[k]===i)return true;return false;}
   /* inertia a wheel's brake has to fight (with the engine attached through a locked clutch) */
   effInertia(i,Iw){if(this.locked&&this.isDrv(i)){const gr=this.ratio();return Iw+this.e.Ie*gr*gr/this.drv.length;}return Iw;}
-  ratio(){return this.e.gears[this.gear-1]*this.e.fd*(this.lo||1)*(this.rev?-1.15:1);}
+  ratio(){return (this.cvtR||this.e.gears[this.gear-1])*this.e.fd*(this.lo||1)*(this.rev?-1.15:1);}
+  /* a belt CVT (the quads, the side-by-side, the golf cart): the ratio slides between its low and high so the
+     engine sits near where the throttle asks (just off idle at a crawl, near peak power floored), and the
+     clutch engages on the revs like a converter */
+  _cvt(dt,W){
+    const e=this.e,C=e.cvt;if(!C)return;const wm=Math.abs(this.meanW(W)),k=e.fd*(this.lo||1);
+    const tgt=lerp(C.eng,C.top,clamp(this.thr,0,1))*TAU/60,want=wm>.05?tgt/(wm*k):C.lo;
+    if(!this.cvtR)this.cvtR=C.lo;
+    const r=clamp(want,C.hi,C.lo),rate=(C.lo-C.hi)*(r<this.cvtR?1.4:3.5);
+    this.cvtR+=clamp(r-this.cvtR,-rate*dt,rate*dt);
+  }
   /* one substep. inp {thr, brk, nos}. W: the four wheels {w, Fx, Kd, Fz, kap}. aid {tc, escThr, fmax, mass} */
   step(dt,inp,W,aid){
     const e=this.e,o=this.o,R=o.R,Iw=o.Iw,drv=this.drv,idleW=e.idle*TAU/60;
@@ -130,9 +192,14 @@ class Powertrain{
     if(this.st==='stopping')thrIn=0;
     const vW=this.meanW(W)*R;this.vW=vW;
     this.thr+=(thrIn-this.thr)*Math.min(1,dt*(thrIn>this.thr?9:14)*e.resp);
+    if(e.cvt)this._cvt(dt,W);
     let thrE=this.thr,thrSnd=this.thr;const rpm=this.we*60/TAU;
     this.rpm=rpm;
     let dslip=0;for(let k=0;k<drv.length;k++)dslip=Math.max(dslip,W[drv[k]].kap);this.dslip=dslip;
+    /* the engine on its limiter in this gear: how many times it has hit it lately, and how long it has sat there
+       (the race box below gives up holding a gear whose wheels won't stop spinning) */
+    {const on=rpm>e.limiterRpm-60;if(on&&!this.limOn){this.limN=(this.limN||0)+1;this.limQ=0;}this.limOn=on;
+      this.limQ=(this.limQ||0)+dt;if(this.limQ>.5)this.limN=0;this.limT=on?(this.limT||0)+dt:0;if(this.spinUpT>0)this.spinUpT-=dt;}
     const vAbs=Math.abs(vW);
     /* traction control: a torque cap from the grip the driven tyres have, and a multiplier that backs off while they spin */
     this.tcCap=1e9;
@@ -170,6 +237,9 @@ class Powertrain{
     if(inp.nos&&e.nosKw&&this.nos>0&&this.thr>.5&&!shifting&&!this.hold&&this.running&&this.cutFrac<.5){
       this.nosOn=true;this.nos=Math.max(0,this.nos-dt/e.nosT);Te+=Math.min(e.nosKw*1e3/Math.max(this.we,150),e.tq*1.6);}
     if(this.st==='run'&&this.we<idleW)Te+=(idleW-this.we)*e.Ie*25;
+    /* the jake brake (the semi): off the throttle it opens the exhaust valves at the top of each stroke and holds the truck back */
+    this.jakeOn=!!(this.jake&&e.jake&&this.running&&thrEng<.03&&rpm>e.idle*1.4&&!shifting);
+    if(this.jakeOn)Te-=e.tq*.55*clamp((rpm-e.idle*1.4)/(e.idle*.6),0,1);
     const TeS=SIM.engTq(e,Math.max(rpm,1),thrSnd,this.boost);
     this.load=this.st==='run'?clamp(thrSnd*(TeS>0?1:0)*(.42+.58*Math.min(1,TeS/e.tq)),0,1):0;this.Te=Te;
     if(shifting){this.shiftT-=dt;if(this.shiftT<=0){this.gear=this.shiftTo;this.shiftT=0;}}
@@ -200,7 +270,10 @@ class Powertrain{
       else if(slowForGear&&!shifting)Tc=clamp(Te*TR+30*e.Ie*(this.we-wTgt),0,Math.min(cap*TR,tracCap));
       else{Tc=cap*clamp(slipW/10,-1,1);const fl=idleW*1.15;if(Tc>0&&this.we<fl*1.4)Tc=Math.min(Tc,Math.max(0,Te+30*e.Ie*(this.we-fl)));}
       this.we+=dt*(Te-Tc/TR)/e.Ie;Tdrv=Tc*gr*.88;
-      const dwm=dt*(Tdrv-R*Fsum)/(n*Iw+dt*R*Ksum);
+      let dwm=dt*(Tdrv-R*Fsum)/(n*Iw+dt*R*Ksum);
+      /* (machines only) never past the point where the clutch grabs: a big reduction on light wheels (the semi in
+         first, the tractor) would otherwise fling them past it in one step, and the engine with them */
+      if(e.mach&&gr!==0&&Tc!==0){const sync=this.we/gr-wm;if(sync*dwm>0&&Math.abs(dwm)>Math.abs(sync))dwm=sync;}
       for(let k=0;k<n;k++)W[drv[k]].w+=dwm;
       const s2=this.we-gr*(wm+dwm);
       if(gr!==0&&this.engage>.98&&!shifting&&(Math.abs(s2)<5||Math.sign(s2)!==Math.sign(slipW)&&!slowForGear)){this.locked=true;this.we=gr*(wm+dwm);this.launchW=0;this.launching=false;}
@@ -320,6 +393,9 @@ class Vehicle{
     this._U=F3();this._dn=F3();this._fw=F3();this._t1=F3();this._t2=F3();this._t3=F3();this._F=F3();this._T=F3();this._vb=F3();this._wb=F3();
     this._ptIn={thr:0,brk:0,nos:false};this._aid={tc:false,escThr:1,fmax:0,mass:m};this._g={y:0,n:F3(),surf:''};this._wl={pen:0,n:F3()};
     this._push=F3();this._r=F3();this._vr=F3();this._J=F3();this._x=F3();this._y=F3();
+    /* (and the numbers that would otherwise be handed to calls: a tyre's inputs, a (cos, 0, sin) heading, a force
+       and the point it acts at) */
+    this._ti={Fz:0,kap:0,tanA:0,mu:0};this._cs=F3();this._af=F3();this._ap=F3();this._gq={y:0,n:F3(),surf:''};
     this.setAssists('real');
   }
   place(p,yaw){
@@ -340,41 +416,55 @@ class Vehicle{
     for(const wh of this.wheels){wh.styre=simTyre(wh.tyre,S.pr,D.ls);wh.psi=wh.front?C.psiF:C.psiR;wh.tread=wh.front?C.treadF:C.treadR;}
   }
   /* the world-space inverse inertia times x, into o */
-  invI(o,M,x){m3tv(o,M,x[0],x[1],x[2]);const I=this.I;return m3v(o,M,o[0]/I[0],o[1]/I[1],o[2]/I[2]);}
-  /* apply F at the point at (world) to the force and torque sums */
-  _apply(F0,F1,F2,ax,ay,az){
-    const Fs=this._F,T=this._T,p=this.p,rx=ax-p[0],ry=ay-p[1],rz=az-p[2];
+  invI(o,M,x){m3tva(o,M,x);const I=this.I;o[0]=o[0]/I[0];o[1]=o[1]/I[1];o[2]=o[2]/I[2];return m3va(o,M,o);}
+  /* apply the force F at the point A (world; both arrays, see m3va) to the force and torque sums */
+  _apply(F,A){
+    const Fs=this._F,T=this._T,p=this.p,F0=F[0],F1=F[1],F2=F[2],rx=A[0]-p[0],ry=A[1]-p[1],rz=A[2]-p[2];
     Fs[0]+=F0;Fs[1]+=F1;Fs[2]+=F2;T[0]+=ry*F2-rz*F1;T[1]+=rz*F0-rx*F2;T[2]+=rx*F1-ry*F0;
   }
   /* inp: {steer -1..1 (+right), thr 0..1, brk 0..1, hb 0..1, nos, lock} */
   step(dt,inp){
     const c=this.c,s=c.susp,m=this.m,pt=this.pt,aid=this.aid,W=this.wheels,M=qToM(this.M,this.q),p=this.p,v=this.v,w=this.w;
     const U=this._U;U[0]=M[1];U[1]=M[4];U[2]=M[7];
-    const vb=m3tv(this._vb,M,v[0],v[1],v[2]),wb=m3tv(this._wb,M,w[0],w[1],w[2]);
-    this.speed=Math.hypot(v[0],v[1],v[2]);this.vf=vb[0];this.beta=Math.atan2(vb[2],Math.max(Math.abs(vb[0]),.5));
+    const vb=m3tva(this._vb,M,v),wb=m3tva(this._wb,M,w);
+    this.speed=hyp3(v[0],v[1],v[2]);this.vf=vb[0];this.beta=Math.atan2(vb[2],Math.max(Math.abs(vb[0]),.5));
     let thr=clamp(inp.thr||0,0,1),brk=clamp(inp.brk||0,0,1);const hb=clamp(inp.hb||0,0,1);
     /* reverse: hold the brake at a standstill, then the pedals swap */
-    if(!this.rev&&Math.abs(vb[0])<.6&&brk>.5&&thr<.05){this.revT+=dt;if(this.revT>.5&&pt.running){this.rev=true;pt.rev=true;pt.gear=1;pt.shiftT=0;}}
+    /* parked (the menu is up): the brake is only the brake, never a shift into reverse, and reverse comes out */
+    if(inp.park){this.revT=0;if(this.rev){this.rev=false;pt.rev=false;}}
+    else if(!this.rev&&Math.abs(vb[0])<.6&&brk>.5&&thr<.05){this.revT+=dt;if(this.revT>.5&&pt.running){this.rev=true;pt.rev=true;pt.gear=1;pt.shiftT=0;}}
     else if(!this.rev)this.revT=0;
     if(this.rev){if(thr>.1&&vb[0]>-.8){this.rev=false;pt.rev=false;this.revT=0;}else{const t=thr;thr=brk;brk=t;}}
     /* brake and gas together at a standstill: the trans-brake */
     if(!this.rev&&Math.abs(vb[0])<.5&&brk>.5&&thr>.3&&pt.running)pt.hold=true;
-    else if(pt.hold){pt.hold=false;if(thr>.3){pt.launchW=pt.we;pt.launching=true;}}
+    else if(pt.hold){pt.hold=false;if(thr>.3){pt.launchW=Math.min(pt.we,(pt.e.limiterRpm-300)*TAU/60);pt.launching=true;}}
     this.thrIn=thr;this.brkIn=brk;this.steer=this._steer(dt,inp.steer||0,vb,wb);
     /* the springs: each wheel finds the ground under it */
     const dn=this._dn;dn[0]=-U[0];dn[1]=-U[1];dn[2]=-U[2];let nContact=0;
-    const fw=this._fw,cs=Math.cos(this.steer),sn=Math.sin(this.steer),S=this.sim;
-    for(const wh of W){
+    const fw=this._fw,cs=Math.cos(this.steer),sn=Math.sin(this.steer),S=this.sim,csn=this._cs;csn[0]=cs;csn[1]=0;csn[2]=sn;
+    /* a car on its side still had its wheels "touching": the springs and the tyres' side grip pushed along the axles,
+       which point straight up by then, and threw it back into the air spinning. Past about 70 degrees between the car's
+       up and the land's the wheels let go; between about 52 and 70 they take the weight gradually (Mud Lab's fix, from
+       Ground Truth build 26). The land's up is taken broadly (the ground 2.2 m ahead, behind and to each side of the
+       car, not the face of the one rock a tyre is on), and only looked for once the car leans: upright, the sums are
+       exactly as they were */
+    let fade=1;
+    if(U[1]<.92){const gq=this._gq,gw=this.world,d=2.2;
+      gw.ground(p[0]+d,p[2],gq);const x1=gq.y;gw.ground(p[0]-d,p[2],gq);const x0=gq.y;gw.ground(p[0],p[2]+d,gq);const z1=gq.y;gw.ground(p[0],p[2]-d,gq);
+      const nx=(x0-x1)/(2*d),nz=(gq.y-z1)/(2*d),gu=(nx*U[0]+U[1]+nz*U[2])/hyp3(nx,1,nz);
+      fade=gu>=.62?1:gu<.34?0:sstep(.34,.62,gu);}
+    for(let wi=0;wi<W.length;wi++){const wh=W[wi];
       /* (Sim: a tyre off its bead rides on its rim, lower) */
-      const R=S?wh.R-wh.flat*.06:wh.R,maxT=s.rest+R+.3,hpW=m3v(wh.hpW,M,wh.hp[0],wh.hp[1],wh.hp[2]);hpW[0]+=p[0];hpW[1]+=p[1];hpW[2]+=p[2];
-      if(wh.front&&this.steer)m3v(fw,M,cs,0,sn);else{fw[0]=M[0];fw[1]=M[3];fw[2]=M[6];}
+      const R=S?wh.R-wh.flat*.06:wh.R,maxT=s.rest+R+.3,hpW=m3va(wh.hpW,M,wh.hp);hpW[0]+=p[0];hpW[1]+=p[1];hpW[2]+=p[2];
+      if(wh.front&&this.steer)m3va(fw,M,csn);else{fw[0]=M[0];fw[1]=M[3];fw[2]=M[6];}
       const hit=wh.hit;let got,comp=-1;
       /* Sim's edge catch: a tyre sliding sideways also feels the ground at its leading shoulder */
       if(S&&S.f.edge&&Math.abs(wh.vt)>.6){const sd=this._sd,k=wh.vt>0?1:-1;sd[0]=M[2]*k;sd[1]=M[5]*k;sd[2]=M[8]*k;
         got=this.world.contact(hpW,dn,fw,R,maxT,hit,sd,(wh.front?c.tyreW:c.tyreWR)*.5);}
       else got=this.world.contact(hpW,dn,fw,R,maxT,hit);
+      if(fade===0)got=false;
       if(got){wh.hint=hit.i;comp=s.rest-(hit.t-R);}
-      if(comp<=0){wh.contact=false;wh.Fz=0;wh.comp=0;wh.len=got?Math.min(s.rest,hit.t-R):s.rest;wh.lp=0;continue;}
+      if(comp<=0){wh.bp0=-1;wh.contact=false;wh.Fz=0;wh.comp=0;wh.len=got?Math.min(s.rest,hit.t-R):s.rest;wh.lp=0;continue;}
       const rate=clamp((comp-wh.comp)/dt,-4,4);
       let sr;
       if(wh.contact)sr=rate;
@@ -389,8 +479,10 @@ class Vehicle{
         const cc=(rate>0?wh.cb:wh.cr)*SIMDEV.damp,a=Math.abs(rate),Fd=(rate<0?-1:1)*cc*(a<.25?1.2*a:.3+.7*(a-.25))*wh.shF;Fs=wh.k*comp+Fd;
         wh.shT+=dt*(Math.abs(Fd*rate)/S.C.shC-(wh.shT-30)*(.006+.0004*this.speed));wh.shF=1-.45*sstep(110,190,wh.shT);
       }else Fs=wh.k*comp+(rate>0?wh.cb:wh.cr)*rate;
-      if(comp>s.travel)Fs+=(comp-s.travel)*wh.k*14+Math.max(0,rate)*wh.cb*2;
-      wh.Fz=Math.max(0,Fs);wh.cp.set(hit.p);wh.n.set(hit.n);wh.surf=hit.surf;wh.off=hit.off||0;if(S){wh.lp=hit.lp;wh.lh=hit.lh;}
+      /* (and a wheel that comes down onto the ground already past its bump stop, because the car rolled it in there
+         sideways, doesn't spring that back out: only what it's pushed in further from there hits the bump stop) */
+      {const ex=comp-s.travel;wh.bp0=!(wh.bp0>=0)?Math.max(0,ex):Math.min(wh.bp0,Math.max(0,ex));const eb=ex-wh.bp0;if(eb>0)Fs+=eb*wh.k*14+Math.max(0,rate)*wh.cb*2;}
+      wh.Fz=Math.max(0,Fs)*fade;wh.cp.set(hit.p);wh.n.set(hit.n);wh.surf=hit.surf;wh.off=hit.off||0;if(S){wh.lp=hit.lp;wh.lh=hit.lh;}
     }
     /* sway bars */
     for(let ax=0;ax<2;ax++){const l=W[ax*2],r=W[ax*2+1],k=(ax?s.arbR:s.arbF)*(S?SIMDEV.arb:1),d=(l.contact?l.comp:0)-(r.contact?r.comp:0),f=k*d;
@@ -404,10 +496,10 @@ class Vehicle{
     const wasAir=this.air;this.air=nContact===0;
     if(this.air)this.airT+=dt;else{if(wasAir&&this.airT>.15)this.ev.land=Math.max(this.ev.land,-vb[1]);this.airT=0;}
     /* the tyres */
-    const P=this.plus,TY=this.TY,wetMu=lerp(1,P?.93:.84,this.wet)*(P?P.grip:1),t1=this._t1,t2=this._t2;
-    for(const wh of W){
+    const P=this.plus,TY=this.TY,wetMu=lerp(1,P?.93:.84,this.wet)*(P?P.grip:1),t1=this._t1,t2=this._t2,ti=this._ti;
+    for(let wi=0;wi<W.length;wi++){const wh=W[wi];
       if(!wh.contact){wh.Fx=wh.Fy=wh.Kd=wh.kap=wh.sg=wh.slipV=wh.rr=wh.vd=0;wh.tanA=0;if(S){wh.FyB=0;wh.vt=0;}continue;}
-      const R=wh.R,st=wh.front?this.steer:0;m3v(t1,M,Math.cos(st),0,Math.sin(st));
+      const R=wh.R,st=wh.front?this.steer:0;csn[0]=Math.cos(st);csn[1]=0;csn[2]=Math.sin(st);m3va(t1,M,csn);
       const n=wh.n,fn=v3dot(t1,n);t1[0]-=n[0]*fn;t1[1]-=n[1]*fn;t1[2]-=n[2]*fn;
       const f=v3norm(wh.f,t1),r=v3norm(wh.r,v3cross(t2,f,n));
       const cp=wh.cp,rx=cp[0]-p[0],ry=cp[1]-p[1],rz=cp[2]-p[2],vx=v[0]+(w[1]*rz-w[2]*ry),vy=v[1]+(w[2]*rx-w[0]*rz),vz=v[2]+(w[0]*ry-w[1]*rx);
@@ -421,7 +513,7 @@ class Vehicle{
         let mm=wh.muG*tg*(wh.front||!this.tune?1:this.tune.rear)*(wh.flat?.45:1);
         if(pr<.75&&SIM_HARD[sf]){const ru=sstep(.55,.9,Math.abs(wh.Fy)/Math.max(wh.Fz,1))*sstep(.75,.4,pr);mm*=1-.2*ru;
           if(!wh.flat&&pr<.56&&ru>.5&&this.speed>11){wh.bead+=dt*ru*(.6-pr)*5;if(wh.bead>1){wh.flat=1;this.ev.debead=1;}}}
-        wh.muE=mm;tyreForce(wh.styre,wh.Fz,kap,tanA,mm,TY);
+        wh.muE=mm;ti.Fz=wh.Fz;ti.kap=kap;ti.tanA=tanA;ti.mu=mm;tyreForce(wh.styre,ti,TY);
         wh.Fx=TY.fx;wh.rr=(wh.surfRR?wh.surfRR[sf]??.015:.012)*wh.Fz*simRR(sf,pr)*(wh.flat?4:1);
         wh.vd=(wh.surfDrag?wh.surfDrag[sf]||0:0)*wh.Fz*vl*Math.pow(pr,.6)*(sf==='mud'||sf==='ruts'?1+.5*S.wet:1);wh.Fy=TY.fy;wh.Kd=TY.dk*R/vn;
         /* the soil trip: sliding sideways over loose ground, the tyre ploughs a berm (built over about half a metre
@@ -432,10 +524,10 @@ class Vehicle{
             wh.Fy-=(vt<0?-1:1)*P*SIMDEV.plow*wh.dig*wh.Fz*sstep(.3,1.5,avt)*(1+.025*avt)*(wh.flat?1.5:1);}}
         wh.FyB=wh.Fy*(r[0]*M[2]+r[1]*M[5]+r[2]*M[8]);wh.vt=vt;
       }else{
-      tyreForce(wh.tyre,wh.Fz,kap,tanA,this._smu(wh,wh.surf)*wetMu*tg*(wh.front||!this.tune?1:this.tune.rear),TY);
+      ti.Fz=wh.Fz;ti.kap=kap;ti.tanA=tanA;ti.mu=this._smu(wh,wh.surf)*wetMu*tg*(wh.front||!this.tune?1:this.tune.rear);tyreForce(wh.tyre,ti,TY);
       wh.Fx=TY.fx;wh.rr=(wh.surfRR?wh.surfRR[wh.surf]??.015:.012)*wh.Fz;wh.vd=(wh.surfDrag?wh.surfDrag[wh.surf]||0:0)*wh.Fz*vl;wh.Fy=TY.fy;wh.Kd=TY.dk*R/vn;
       }
-      wh.kap=kap;wh.tanA=tanA;wh.sg=TY.sg;wh.vl=vl;wh.slipV=Math.hypot(wh.w*R-vl,vt);
+      wh.kap=kap;wh.tanA=tanA;wh.sg=TY.sg;wh.vl=vl;wh.slipV=hyp2(wh.w*R-vl,vt);
       wh.temp+=dt*(wh.slipV*wh.Fz/(m*G)*.02-(wh.temp-.42)*(.015+this.speed*8e-4));wh.temp=clamp(wh.temp,.2,1.25);
     }
     const escThr=this._stability(dt,inp,vb,wb,thr);let fmax=0;
@@ -449,7 +541,7 @@ class Vehicle{
     pt.step(dt,pin,W,pa);if(pt.auto)pt.autoShift(brk,this.air,this.drift.on);this.absOn=false;
     /* the brakes */
     const hold=this.speed<.4&&thr<.05&&!this.rev&&pt.running;
-    for(const wh of W){
+    for(let wi=0;wi<W.length;wi++){const wh=W[wi];
       let Tb=brk*c.brake*(wh.front?c.bias:1-c.bias)/2;
       if(inp.lock&&wh.front)Tb=Math.max(Tb,c.brake*.75);
       /* ABS; on the rears it lets them slip far less, so they keep their side grip under braking */
@@ -473,19 +565,20 @@ class Vehicle{
     pt.hbFree=this.hbCentre&&hb>.5;
     pt._sync(W);
     /* forces and torques on the body */
-    const Fs=this._F,T=this._T;Fs[0]=0;Fs[1]=-m*G;Fs[2]=0;T[0]=T[1]=T[2]=0;
-    for(const wh of W)if(wh.contact){
+    const Fs=this._F,T=this._T,af=this._af,ap=this._ap;Fs[0]=0;Fs[1]=-m*G;Fs[2]=0;T[0]=T[1]=T[2]=0;
+    for(let wi=0;wi<W.length;wi++){const wh=W[wi];if(!wh.contact)continue;
       const hp=wh.hpW,cp=wh.cp,n=wh.n,f=wh.f,r=wh.r,fz=wh.Fz,fx=wh.Fx-(wh.vd||0),fy=wh.Fy,rc=c.rcH;
       if(S&&S.f.jack){
         /* Sim: the spring at the hub, the links' pull at the axle's middle (it lifts or lowers, it doesn't roll),
            drive and brake at the ground (the full weight transfer front to back), the side force at the roll centre */
-        const fs=fz-wh.jk;this._apply(U[0]*fs,U[1]*fs,U[2]*fs,hp[0],hp[1],hp[2]);
-        if(wh.jk){const a=m3v(this._t2,M,wh.hp[0],wh.hp[1],0),j=wh.jk;this._apply(U[0]*j,U[1]*j,U[2]*j,a[0]+p[0],a[1]+p[1],a[2]+p[2]);}
-        this._apply(f[0]*fx,f[1]*fx,f[2]*fx,cp[0],cp[1],cp[2]);
-        this._apply(r[0]*fy,r[1]*fy,r[2]*fy,cp[0]+n[0]*rc,cp[1]+n[1]*rc,cp[2]+n[2]*rc);
+        const fs=fz-wh.jk;af[0]=U[0]*fs;af[1]=U[1]*fs;af[2]=U[2]*fs;this._apply(af,hp);
+        if(wh.jk){const a=this._t2,j=wh.jk;a[0]=wh.hp[0];a[1]=wh.hp[1];a[2]=0;m3va(a,M,a);
+          af[0]=U[0]*j;af[1]=U[1]*j;af[2]=U[2]*j;ap[0]=a[0]+p[0];ap[1]=a[1]+p[1];ap[2]=a[2]+p[2];this._apply(af,ap);}
+        af[0]=f[0]*fx;af[1]=f[1]*fx;af[2]=f[2]*fx;this._apply(af,cp);
+        af[0]=r[0]*fy;af[1]=r[1]*fy;af[2]=r[2]*fy;ap[0]=cp[0]+n[0]*rc;ap[1]=cp[1]+n[1]*rc;ap[2]=cp[2]+n[2]*rc;this._apply(af,ap);
       }else{
-      this._apply(U[0]*fz,U[1]*fz,U[2]*fz,hp[0],hp[1],hp[2]);
-      this._apply(f[0]*fx+r[0]*fy,f[1]*fx+r[1]*fy,f[2]*fx+r[2]*fy,cp[0]+n[0]*rc,cp[1]+n[1]*rc,cp[2]+n[2]*rc);
+      af[0]=U[0]*fz;af[1]=U[1]*fz;af[2]=U[2]*fz;this._apply(af,hp);
+      af[0]=f[0]*fx+r[0]*fy;af[1]=f[1]*fx+r[1]*fy;af[2]=f[2]*fx+r[2]*fy;ap[0]=cp[0]+n[0]*rc;ap[1]=cp[1]+n[1]*rc;ap[2]=cp[2]+n[2]*rc;this._apply(af,ap);
       }
       /* Sim: a tyre run sideways into a kerb, a rut wall or a ledge: the face stops it (a stiff sidewall and a
          damper), pushing at half the face's height. Enough of a shove trips the car over it. A face of rock or
@@ -496,16 +589,23 @@ class Vehicle{
         const rx=q[0]-p[0],ry=q[1]-p[1],rz=q[2]-p[2],vin=(v[0]+w[1]*rz-w[2]*ry)*ls[0]+(v[1]+w[2]*rx-w[0]*rz)*ls[1]+(v[2]+w[0]*ry-w[1]*rx)*ls[2],
           km=m/2150,pn=wh.lp/((wh.front?c.tyreW:c.tyreWR)*.5),hard=SIM_RIGID[wh.hit.lsurf],
           F=hard?5e5*km*wh.lp*(1+6*pn*pn)+2e4*km*Math.max(0,vin):Math.min(1.4*wh.Fz+3e3*km,1.2e5*km*wh.lp*(1+3*pn*pn)+6e3*km*Math.max(0,vin));
-        this._apply(-ls[0]*F,-ls[1]*F,-ls[2]*F,q[0],q[1],q[2]);}
+        af[0]=-ls[0]*F;af[1]=-ls[1]*F;af[2]=-ls[2]*F;this._apply(af,q);}
       /* a tyre against a ledge face: the face pushes back as well as up */
-      if(wh.off){const nu=v3dot(n,U),k=fz/Math.max(.5,nu)*.6;this._apply((n[0]-U[0]*nu)*k,(n[1]-U[1]*nu)*k,(n[2]-U[2]*nu)*k,cp[0],cp[1],cp[2]);}
+      if(wh.off){const nu=v3dot(n,U),k=fz/Math.max(.5,nu)*.6;af[0]=(n[0]-U[0]*nu)*k;af[1]=(n[1]-U[1]*nu)*k;af[2]=(n[2]-U[2]*nu)*k;this._apply(af,cp);}
     }
     /* drag through the middle (no torque), downforce on each axle */
     const sp=this.speed,dr=.5*RHO*c.cdA*sp;Fs[0]+=-v[0]*dr;Fs[1]+=-v[1]*dr;Fs[2]+=-v[2]*dr;
     const q2=.5*RHO*vb[0]*vb[0],aF=-q2*c.clF,aR=-q2*c.clR;
-    this._apply(U[0]*aF,U[1]*aF,U[2]*aF,p[0]+M[0]*this.a,p[1]+M[3]*this.a,p[2]+M[6]*this.a);
-    this._apply(U[0]*aR,U[1]*aR,U[2]*aR,p[0]+M[0]*-this.b,p[1]+M[3]*-this.b,p[2]+M[6]*-this.b);
+    af[0]=U[0]*aF;af[1]=U[1]*aF;af[2]=U[2]*aF;ap[0]=p[0]+M[0]*this.a;ap[1]=p[1]+M[3]*this.a;ap[2]=p[2]+M[6]*this.a;this._apply(af,ap);
+    af[0]=U[0]*aR;af[1]=U[1]*aR;af[2]=U[2]*aR;ap[0]=p[0]+M[0]*-this.b;ap[1]=p[1]+M[3]*-this.b;ap[2]=p[2]+M[6]*-this.b;this._apply(af,ap);
     if(this.assistTorque){T[0]+=U[0]*this.assistTorque;T[1]+=U[1]*this.assistTorque;T[2]+=U[2]*this.assistTorque;}
+    /* a rider moving their weight (34_machines): on the ground it is the rider's weight hung off to one side or
+       over the bars, a couple about the centre of gravity; in the air, pulling the bars or pushing them pitches the machine */
+    const L=this.lean;
+    if(L&&c.riderKg){
+      if(!this.air){const mg=c.riderKg*G,dz=L.z*c.leanZ,dx=L.x*c.leanX,rx=dz*M[2]+dx*M[0],rz=dz*M[8]+dx*M[6];T[0]+=rz*mg;T[2]-=rx*mg;}
+      else{const k=-L.x*c.riderKg/m*24*this.I[2],kr=L.z*c.riderKg/m*10*this.I[0];T[0]+=M[2]*k+M[0]*kr;T[1]+=M[5]*k+M[3]*kr;T[2]+=M[8]*k+M[6]*kr;}
+    }
     if(P&&P.upright){
       /* Kids: a hand that rolls the car back onto its wheels, and levels it in the air */
       const Fx=M[0],Fy=M[3],Fz=M[6],Rx=M[2],Ry=M[5],Rz=M[8],ax0=U[1]*0-U[2]*1,ax1=U[2]*0-U[0]*0,ax2=U[0]*1-U[1]*0;
@@ -515,13 +615,24 @@ class Vehicle{
     }
     /* integrate */
     const acc=this.acc;for(let k=0;k<3;k++){acc[k]=Fs[k]/m;v[k]+=acc[k]*dt;}
-    const tb=m3tv(this._t1,M,T[0],T[1],T[2]),I=this.I,i0=I[0]*wb[0],i1=I[1]*wb[1],i2=I[2]*wb[2],
+    const tb=m3tva(this._t1,M,T),I=this.I,i0=I[0]*wb[0],i1=I[1]*wb[1],i2=I[2]*wb[2],
       g0=wb[1]*i2-wb[2]*i1,g1=wb[2]*i0-wb[0]*i2,g2=wb[0]*i1-wb[1]*i0;
-    wb[0]+=dt*(tb[0]-g0)/I[0];wb[1]+=dt*(tb[1]-g1)/I[1];wb[2]+=dt*(tb[2]-g2)/I[2];
-    m3v(w,M,wb[0],wb[1],wb[2]);
+    /* the body's spin. Stepped plainly (as Mini 4 did), the spin's own gyroscopic term adds a little energy every
+       step, which is nothing at driving rates but feeds on itself in a fast tumble: a 260 mph hit on a tree sent
+       the Rock & Mud tumbling in the air ever faster until the numbers ran out (a black screen). Above a fast
+       spin the gyroscopic step is held to the energy the spin had (it does no work), then the torque goes on, and
+       nothing tumbles faster than six turns a second. Below that the sums are exactly as they were. */
+    const W2=wb[0]*wb[0]+wb[1]*wb[1]+wb[2]*wb[2];
+    if(W2<SPIN_SAFE*SPIN_SAFE){wb[0]+=dt*(tb[0]-g0)/I[0];wb[1]+=dt*(tb[1]-g1)/I[1];wb[2]+=dt*(tb[2]-g2)/I[2];}
+    else{const E0=I[0]*wb[0]*wb[0]+I[1]*wb[1]*wb[1]+I[2]*wb[2]*wb[2];
+      wb[0]-=dt*g0/I[0];wb[1]-=dt*g1/I[1];wb[2]-=dt*g2/I[2];
+      const E1=I[0]*wb[0]*wb[0]+I[1]*wb[1]*wb[1]+I[2]*wb[2]*wb[2];if(E1>E0&&E1>0){const s=Math.sqrt(E0/E1);wb[0]*=s;wb[1]*=s;wb[2]*=s;}
+      wb[0]+=dt*tb[0]/I[0];wb[1]+=dt*tb[1]/I[1];wb[2]+=dt*tb[2]/I[2];
+      const wl=hyp3(wb[0],wb[1],wb[2]);if(wl>SPIN_MAX){const s=SPIN_MAX/wl;wb[0]*=s;wb[1]*=s;wb[2]*=s;}}
+    m3va(w,M,wb);
     for(let k=0;k<3;k++)p[k]+=v[k]*dt;
-    qStep(this.q,w,dt);m3tv(this.accB,M,acc[0],acc[1],acc[2]);
-    for(const wh of W)wh.ang+=wh.w*dt;
+    qStep(this.q,w,dt);m3tva(this.accB,M,acc);
+    for(let wi=0;wi<W.length;wi++){const wh=W[wi];wh.ang+=wh.w*dt;}
     this._collide(dt);
     if(hold&&this.speed<.2)for(let k=0;k<3;k++){v[k]*=1-Math.min(1,dt*6);w[k]*=1-Math.min(1,dt*6);}
   }
@@ -540,7 +651,7 @@ class Vehicle{
   /* stability control, the drift helper and the spin catcher. Returns a throttle multiplier */
   _stability(dt,inp,vb,wb,thr){
     const aid=this.aid,W=this.wheels,v=vb[0],beta=this.beta,r=wb[1],sIn=inp.steer||0,mu=this.tyre.mu;
-    for(const wh of W)wh.escBrake=0;
+    for(let wi=0;wi<W.length;wi++)W[wi].escBrake=0;
     this.escOn=false;this.assistTorque=0;
     let mult=1;const Iyaw=this.I[1],D=this.drift;
     if(aid.drift){
@@ -568,8 +679,9 @@ class Vehicle{
   /* the hull against walls and the ground: impulses with restitution and friction */
   _collide(dt){
     const M=qToM(this.M,this.q),p=this.p,world=this.world,push=this._push,P=this._x,g=this._g,wl=this._wl;push.fill(0);let pushN=0;
-    for(const hp of this.hull){
-      m3v(P,M,hp[0],hp[1],hp[2]);P[0]+=p[0];P[1]+=p[1];P[2]+=p[2];
+    const hull=this.hull;
+    for(let hi=0;hi<hull.length;hi++){const hp=hull[hi];
+      m3va(P,M,hp);P[0]+=p[0];P[1]+=p[1];P[2]+=p[2];
       if(world.wall(P,wl)&&wl.pen>0){this._impulse(M,P,wl.n,this.plus?.04:.18,this.plus?.05:.28,'wall');
         push[0]+=wl.n[0]*wl.pen;push[1]+=wl.n[1]*wl.pen;push[2]+=wl.n[2]*wl.pen;pushN++;}
       world.ground(P[0],P[2],g);const pen=(g.y-P[1])*g.n[1];
@@ -585,7 +697,7 @@ class Vehicle{
     const vn=v3dot(vr,n);if(vn>=0)return;
     const k=1/this.m+v3dot(n,v3cross(x,this.invI(x,M,v3cross(y,r,n)),r)),j=-(1+e)*vn/k;
     J[0]=n[0]*j;J[1]=n[1]*j;J[2]=n[2]*j;
-    const vt0=vr[0]-n[0]*vn,vt1=vr[1]-n[1]*vn,vt2=vr[2]-n[2]*vn,vtl=Math.hypot(vt0,vt1,vt2);
+    const vt0=vr[0]-n[0]*vn,vt1=vr[1]-n[1]*vn,vt2=vr[2]-n[2]*vn,vtl=hyp3(vt0,vt1,vt2);
     if(vtl>1e-4){const iv=1/vtl,t=this._fw;t[0]=vt0*iv;t[1]=vt1*iv;t[2]=vt2*iv;
       const kt=1/this.m+v3dot(t,v3cross(x,this.invI(x,M,v3cross(y,r,t)),r)),jt=Math.min(mu*j,vtl/kt);
       J[0]+=t[0]*-jt;J[1]+=t[1]*-jt;J[2]+=t[2]*-jt;}
