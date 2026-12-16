@@ -15,6 +15,9 @@
 import {Renderer} from '../render/renderer.js';
 import {HDCarRenderer,carDraw} from '../render/hdcar.js';
 import {StudioCars} from '../render/s2.js';
+import {TrafficCars} from '../render/trafficcar.js';
+import {RoadTraffic,TRAFFIC_LEVELS,TRAFFIC_PAINTS} from './roadtraffic.js';
+import {TRAFFIC_CAR} from '../../build/traffic.gen.js';
 import {DRS} from '../render/drs.js';
 import {Particles} from '../render/particles.js';
 import {FlatsView} from '../render/flatsgeo.js';
@@ -46,7 +49,9 @@ const DEFAULTS={quality:COARSE?'mobile':'low',mode:null,level:'middle',cam:'chas
   /* the car drawn as its Studio model (s2.js): on for a laptop, off for a phone (about 100 MB of graphics memory a car) */
   studio:COARSE?0:1,
   /* the time of day: 'night' (the full moon the game opens on), 'golden' or 'day' */
-  tod:'night'};
+  tod:'night',
+  /* traffic on Limits Boulevard and the Salt Road: 'off', 'light', 'medium' or 'heavy' (roadtraffic.js) */
+  traffic:'light'};
 const settings=(()=>{let s={};try{s=JSON.parse(localStorage.getItem('cl-settings')||'{}');}catch(e){}return Object.assign({},DEFAULTS,s);})();
 for(const k of Object.keys(DEFAULTS))if(Q.has(k))settings[k]=isNaN(+Q.get(k))?Q.get(k):+Q.get(k);
 if(!['mobile','low'].includes(settings.quality))settings.quality='mobile';
@@ -58,7 +63,7 @@ export const LEVELS=[['kids','Kids','Every helper on, extra grip, and it puts it
 /* ---------- boot ---------- */
 const canvas=$('view'),hudC=$('hud'),bootMsg=$('bootMsg');
 const say=t=>{bootMsg.textContent=t;};
-let R,W,GW,CR,studio,flatsView,hud,input,touch,cam,drs,menu,sound,flatsRun,PS;
+let R,W,GW,CR,studio,traffic=null,trafficView=null,flatsView,hud,input,touch,cam,drs,menu,sound,flatsRun,PS;
 /* the game: the save, the garage, the challenges and the run at one, the town's jobs, the lights */
 let P=null,garage,CH,QL,quests=null,marks,run=null,ask=null,dismissed=null,objKey='';
 let car=null,carT=null,bi=0,state='boot',time=0,acc=0,camLast=null,frameMs=16,lastT=0,highBeam=false,flipT=0,env=TODS[settings.tod],lightsOn=!!env.beams;
@@ -71,7 +76,13 @@ async function boot(){
   say('building the town and the desert…');await new Promise(r=>setTimeout(r,20));
   W=buildWorld();
   R.loadWorld({geo:W.geo,lights:W.lights,info:W.info},null);
-  GW=new HD.GroundWorld(W.groundAt,W.colliders,1e9);
+  /* the traffic: its cars are walls to the physics, beside the world's own */
+  if(TRAFFIC_CAR){traffic=new RoadTraffic(W);GW=new HD.GroundWorld(W.groundAt,traffic.colliders(W.colliders),1e9);
+    /* (where the Coupe's wheels are: the game's own Coupe's) */
+    const ci=HD.BUILDS.findIndex(b=>b.id==='coupe'),cb=HD.BUILDS[ci],cD=HD.truck(ci).D;
+    trafficView=new TrafficCars(R,TRAFFIC_CAR,traffic,{paints:TRAFFIC_PAINTS,ground:W.groundAt,pic:settings.quality==='mobile'?.25:.5,
+      car:{fx:cD.X(cD.uFa),rx:cD.X(cD.uRa),tw:cb.look.track/2,R:cb.look.tyre.R}});}
+  else GW=new HD.GroundWorld(W.groundAt,W.colliders,1e9);
   CR=new HDCarRenderer(R);
   /* the Studio cars: built when wanted, a line on the screen as one starts and as it comes on */
   studio=new StudioCars(CR,{keep:COARSE?1:2,note:(st,k,S)=>{if(!hud||!car||studio.keyOf(car.build)!==k)return;const nm=(car.build.kit?HD.BUILDS.find(b=>b.id===k):car.build).name.toUpperCase(),kind=studio.status(car.build).kind.toUpperCase();
@@ -100,6 +111,7 @@ async function boot(){
     quality:q=>{settings.quality=q;save();location.reload();},
     camera:m=>{cam.mode=CAM_MODES.indexOf(m);settings.cam=m;save();},
     tod:id=>setTod(id),
+    traffic:id=>{settings.traffic=id;save();fillTraffic();},hasTraffic:!!TRAFFIC_CAR,TRAFFIC_LEVELS,
     studio:on=>{settings.studio=on?1:0;save();studio.setOn(on);},studioOf:()=>car&&studio.status(car.build),
     volume:v=>{settings.volume=v;save();sound.setVolume(v);},
     hear:()=>{save();sound.configure(settings);},
@@ -109,6 +121,7 @@ async function boot(){
   /* the car on the title: the last career's or free play's, else the stock SUV */
   const last=settings.mode&&Profile.exists(settings.mode)?new Profile(settings.mode,HD):null;
   spawn(last?HD.rigBuild(last.current,last.rig()):HD.rigBuild('suv',HD.presetRig('stock')),W.PLACES[0]);
+  fillTraffic();
   $('boot').hidden=true;
   toTitle();
   addEventListener('keydown',e=>{if(e.repeat)return;
@@ -121,11 +134,19 @@ async function boot(){
     /* step the physics only (no drawing) for t seconds */
     sim:(t,dt=1/60)=>{for(let k=0;k<t/dt;k++){const {ev}=step(dt);}},
     shot:()=>{frame(0,1/30);const gl=R.gl;gl.finish();const c=document.createElement('canvas');c.width=canvas.width;c.height=canvas.height;const g=c.getContext('2d');g.drawImage(canvas,0,0);g.drawImage(hudC,0,0);return c.toDataURL('image/png');},
-    toTitle,chooseMode,openGarage,studio,setTod,startChal:id=>startChal(CH.find(c=>c.id===id)),CH,get run(){return run;},get P(){return P;},get quests(){return quests;},garage,spawnRig,
+    toTitle,chooseMode,openGarage,studio,setTod,get traffic(){return traffic;},get trafficView(){return trafficView;},fillTraffic,startChal:id=>startChal(CH.find(c=>c.id===id)),CH,get run(){return run;},get P(){return P;},get quests(){return quests;},garage,spawnRig,
     talk:who=>{const o=quests.offerOf(who);if(o)openDialog({who,q:o});}};
 }
 let autoInput=null;
 
+/* the nearest traffic's headlamps on the road, with the frame's own lamps (three cars' worth at most) */
+function trafficLamps(dyn){if(!traffic||!env.beams||!traffic.n)return;const T=traffic,px=car.p[0],pz=car.p[2],near=[];
+  for(let i=0;i<T.n;i++){const dx=T.x[i]-px,dz=T.z[i]-pz,d=dx*dx+dz*dz;if(d<140*140)near.push([d,i]);}
+  near.sort((a,b)=>a[0]-b[0]);const g={y:0,n:[0,1,0],surf:''};
+  for(const [,i] of near.slice(0,3)){W.groundAt(T.x[i],T.z[i],g);const l=Math.hypot(T.fx[i],.06,T.fz[i]);
+    dyn.push({pos:[T.x[i]+T.fx[i]*2.1,g.y+.62,T.z[i]+T.fz[i]*2.1],r:38,col:[34,33,30],type:1,dir:[T.fx[i]/l,-.06/l,T.fz[i]/l],cosO:Math.cos(.42)});}}
+/* the traffic put on the roads as the setting says, none of it right where you are */
+function fillTraffic(){if(!traffic)return;const L=TRAFFIC_LEVELS.find(l=>l[0]===settings.traffic)||TRAFFIC_LEVELS[0];traffic.away=false;traffic.fill(L[2],car?car.p[0]:1e9,car?car.p[2]:1e9);}
 /* the time of day: the light the frame is lit with, whether your lamps are on, and the reflections start over */
 function setTod(id){if(!TODS[id])return;settings.tod=id;save();env=TODS[id];lightsOn=!!env.beams;if(R)R.probeFilled=0;}
 
@@ -379,7 +400,7 @@ function render(dt,ev){
   if((state==='title'||state==='garage')&&cam.orbit)cam.orbit.yaw+=dt*(state==='title'?.12:.045);
   const c=cam.update(dt,proxy,{look:false,impact:Math.max(ev.wall||0,ev.land||0)*.2});c.far=2600;
   camLast=c;
-  const L=carLights(),M=qmat(car.q),F=mcol(M,0),fw=norm([F[0],0,F[2]]);
+  const L=carLights(),M=qmat(car.q),F=mcol(M,0),fw=norm([F[0],0,F[2]]);trafficLamps(L.dyn);
   flatsView.update(c.pos);effects(dt);PS.update(dt,c.pos);
   if(P&&state!=='title'){const live=run&&run.phase!=='done'?run:null;
     marks.update({starts:live?[]:CH.map(q=>({x:q.start.x,y:q.start.y,gold:P.medal(q.id)===0})),people:quests?quests.beacons():[],run:live?{c:live.c,gi:live.gi,lap:live.lap}:null});}
@@ -462,6 +483,8 @@ function frame(now,manualDt){
   const dt=manualDt!==undefined?manualDt:Math.min(.05,Math.max(.001,(now-(lastT||now))/1000));if(manualDt===undefined)lastT=now;frameMs=frameMs*.9+dt*1000*.1;
   if(state==='boot')return;
   const {ev}=step(dt);studio.tick();
+  /* the traffic: off the road while a challenge is run, its lamps on with yours */
+  if(traffic){traffic.setAway(!!run,car.p[0],car.p[2]);traffic.step(dt,{x:car.p[0],z:car.p[2],vx:car.v[0],vz:car.v[2]});trafficView.lamp=env.beams?1:0;}
   if(drs.enabled&&state==='drive'){const s0=drs.scale;drs.update(dt*1000,R.gpuMs);if(Math.abs(drs.scale-s0)>.001)R.resize(R.W,R.H,drs.scale);}
   render(dt,ev);
 }

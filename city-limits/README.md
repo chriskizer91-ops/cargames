@@ -38,6 +38,18 @@ Open `dist/city-limits.html` in a browser with WebGL2 (a phone held sideways, or
     "is this point on a road" (`RoadIndex.on`), nothing in the query makes garbage, and the rock mounds and the
     bog are only looked at near them: 60 to 95 microseconds a step, 15 to 45 collections a minute. The ground it
     gives is the same ground, bit for bit, at a million points (`tools/groundcheck.mjs`).
+- **Traffic** (Dec 2026), the way Salt Mini Plus's Salt Flats settled it, on City Limits' own roads. Cars drive
+  Limits Boulevard round the town, both ways, and the Salt Road east and west, out to where the paving ends and back.
+  - Each keeps its lane and its speed (about 38 mph in town, 60 on the Salt Road, a little over or under by the
+    driver), slows for a bend, keeps a time gap to the car ahead and to you when you are in its lane ahead of it.
+  - They are solid: a car is a wall to the physics. One you touch stops, and moves on once you are clear of it.
+  - **The car is the low-triangle one made for distance**: Salt Mini Plus's traffic Coupe (`models/`), the game's
+    own Coupe cut down to 4,976 triangles with the Studio 2 surface baked on, each in a paint of its own, its lamps
+    lit at night and at golden hour. Up to 64 are drawn, the wheels left off past 220 m; the nearest three throw
+    their headlamps on the road.
+  - **MENU > Driving > Traffic**: Off, Light (a car every 400 m, 26 cars), Medium (200 m, 54) or Heavy (100 m, 109).
+    It starts on Light. A challenge clears the road while you run it and puts the traffic back after.
+  - `src/game/roadtraffic.js` (the lanes, the drivers, the boxes) and `src/render/trafficcar.js` (the drawing).
 - **Day and dusk** (Dec 2026): the game still opens on its full-moon night, and now has the two times of day Salt &
   Sand and Mud Lab have beside theirs. **High noon**: the town switched off, the desert in sunlight, the salt white
   on the horizon. **Golden hour**: the sun low in the west, long shadows, the windows and the neon just coming on,
@@ -118,11 +130,11 @@ badges, names or signature details.
 
 Needs Node 18 or newer. `npm install` fetches esbuild (the build) and Playwright (only the screenshot and
 in-page check tools). `build/` is made by the build and isn't kept; `dist/city-limits.html` is the whole game
-in one file (1.8 MB, about half of it the Studio cars' kit).
+in one file (3.8 MB: 0.9 the game, 0.9 the Studio cars' kit, 2 the traffic car's pictures).
 
 ```
 npm install
-node tools/build.mjs                 # dist/city-limits.html (--lite: without the Studio cars' kit, about 1 MB smaller)
+node tools/build.mjs                 # dist/city-limits.html (--lite: no Studio cars' kit and no traffic, about 3 MB smaller)
 node tools/proving.js [ids]          # 0-60, quarter mile, top speed, 60-0 on flat tarmac
 node tools/drive_check.mjs [ids] [level]   # robots on every road: distance, stuck, rolls, NaNs
 node tools/worldcheck.mjs            # world sizes, timings, ground samples
