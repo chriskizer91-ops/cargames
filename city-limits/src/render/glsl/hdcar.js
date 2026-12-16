@@ -30,7 +30,7 @@ layout(location=0) out vec4 oCol;layout(location=1) out vec4 oNrm;layout(locatio
 uniform samplerCube uProbe;uniform float uProbeLod;
 uniform vec3 uPaint;uniform vec3 uPaint2;uniform vec3 uRim;uniform vec3 uCal;uniform vec3 uClad;
 uniform float uLiv;uniform vec4 uLivP;uniform float uLamp;uniform float uBrake;uniform float uRev;uniform vec2 uInd;
-uniform float uDirt;uniform float uMudOff;uniform float uEmK;uniform vec3 uGlow;uniform float uMetal;
+uniform float uDirt;uniform float uMudOff;uniform float uEmK;uniform vec3 uGlow;uniform float uMetal;uniform float uLens70;
 float h13b(vec3 p){p=fract(p*.1031);p+=dot(p,p.zyx+31.32);return fract((p.x+p.y)*p.z);}
 float vn3(vec3 p){vec3 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);
   return mix(mix(mix(h13b(i),h13b(i+vec3(1,0,0)),f.x),mix(h13b(i+vec3(0,1,0)),h13b(i+vec3(1,1,0)),f.x),f.y),
@@ -50,6 +50,15 @@ vec3 mudCol(vec3 L,float h){float w=1.-smoothstep(.0,.6,h),g=vn3(L*14.);return m
 void main(){
   vec3 N=normalize(vN);vec3 V=normalize(uCam-vP);if(dot(N,V)<0.)N=-N;
   int m=int(vMat+.5);float em=vC.a;
+  /* see-through things (a Studio car's windows and clear lenses) carry how much of them is kept as a negative glow.
+     They are drawn in the renderer's glass pass, laid over what is behind them by that much (SEE_BLEND); drawn with
+     the solid things they would drop pixels instead, a different set each frame */
+  float keep=1.;
+  if(em<0.){keep=-em;em=0.;
+#ifndef SEE_BLEND
+    if(ign(gl_FragCoord.xy,uFrame)>keep)discard;
+#endif
+  }
   /* the material: albedo, metalness, roughness, clear coat, glow; flake turns the normal */
   vec3 alb=vC.rgb;float metal=0.,rough=.62,clear=0.,clearR=.05,flake=0.,F0d=.04;vec3 emc=vec3(0);bool dirty=false;
   float K=uEmK;
@@ -106,6 +115,57 @@ void main(){
   /* City Limits: 30 a light strip that glows its own colour (uGlow) with the lamps on; 31 an underglow tube */
   else if(m==30){emc=uGlow*(.2+uLamp*1.4)*K;alb=uGlow*.2;rough=.2;}
   else if(m==31){emc=uGlow*2.2*K;alb=uGlow*.3;rough=.3;}
+  /* A Studio car's own surfaces (Salt Mini Plus's Studio kit, ids 70 to 108), as Salt & Sand draws them: its numbers
+     for each (how strong and how tight the highlight, how metal, the clear coat), then turned into this shader's
+     roughness below. The lamps light with the headlights, the brakes and reverse as the game's own do. */
+  else if(m>=70&&m<=108){
+    float gr=vn3(vL*90.),spec=.1,shin=4.6;
+    if(m==70||m==108||m==97){alb=vec3(.02);spec=1.;shin=20000.;F0d=.064;
+      /* (the headlamps' lens glows with them: this is a night game, and the lamp behind a see-through lens is a small
+         thing. The Studio SUV has one clear lens for its head lamps, fog lamps and reversing windows (uLens70): they
+         are told apart by where they are, the front ones the headlamps', the back ones the reversing lamps') */
+      if(m==108||m==70&&uLens70>.5&&vL.x>1.)emc=vec3(1.,.97,.9)*uLamp*4.*K*.67;
+      else if(m==97||m==70&&uLens70>.5&&vL.x<-1.)emc=vec3(.9)*(uLamp*.08+uRev*1.2)*K*.67;}
+    else if(m==71){emc=vec3(1.,.96,.88)*(.1+uLamp*6.)*K*.67;alb=vec3(.6);spec=.6;shin=200.;}
+    else if(m==72){spec=.5;shin=137.;clear=1.;clearR=.05;}
+    else if(m==73){alb*=.88+.24*gr;spec=.12;shin=3.2;}
+    else if(m==74){alb*=.8+.4*vn3(vL*140.);spec=.02;shin=1.;}
+    else if(m==75){alb*=.9+.2*gr;spec=.1;shin=1.6;}
+    else if(m==76||m==99){alb*=.9+.2*vn3(vL*120.);spec=.05;shin=1.;dirty=true;}
+    else if(m==77){spec=.06;shin=1.3;dirty=true;}
+    else if(m==78){spec=.8;shin=76.;metal=1.;}
+    else if(m==79){alb=vec3(.84,.85,.87);spec=1.;shin=550.;metal=1.;}
+    else if(m==80){spec=.6;shin=12.;metal=.85;dirty=true;}
+    else if(m==81){alb=vec3(.9);spec=1.;shin=1250.;metal=1.;}
+    else if(m==82){float bl=step(.5,fract(uTime*1.6));float on=max(uInd.x*step(vL.z,0.),uInd.y*step(0.,vL.z))*bl;
+      emc=vec3(1.,.48,.06)*(.12+uLamp*.5+on*2.5)*K*.67;alb=vec3(.6,.22,.02);spec=1.;shin=3000.;}
+    else if(m==83){float on=max(uLamp*.5,uBrake);emc=vec3(1.,.05,.03)*(.2+on*2.4)*K*.67;alb=vec3(.45,.01,.006);spec=1.;shin=3000.;}
+    else if(m==84){alb*=.85+.3*gr;spec=.04;shin=.5;}
+    else if(m==85){spec=.02;shin=0.;}
+    else if(m==86){spec=.3;shin=20.;}
+    else if(m==87){spec=.6;shin=17.5;metal=.8;}
+    else if(m==88){spec=.7;shin=20.;metal=1.;}
+    else if(m==89){spec=.05;shin=2.;}
+    else if(m==90){alb=vec3(.9);spec=1.;shin=40000.;metal=1.;}
+    else if(m==91){alb=vec3(.01);spec=1.;shin=2000.;}
+    else if(m==92){spec=.4;shin=14.;clear=.5;clearR=.08;}
+    else if(m==93){spec=.5;shin=4.6;metal=.7;dirty=true;}
+    else if(m==94){alb*=.85+.3*vn3(vL*24.);spec=.05;shin=1.1;dirty=true;}
+    else if(m==95){alb=uClad*(.9+.2*gr);spec=.07;shin=1.8;dirty=true;}
+    else if(m==96){emc=vec3(1.,.97,.9)*(uLamp*5.+.06)*K*.67;alb=vec3(.85,.86,.88);spec=1.;shin=1250.;metal=.5;}
+    else if(m==98){alb=vec3(.32,.004,.002);spec=.6;shin=137.;clear=1.;clearR=.03;}
+    else if(m==100){alb*=.85+.3*vn3(vL*22.);spec=.04;shin=.7;dirty=true;}
+    else if(m==101){alb*=.88+.24*gr;spec=.07;shin=2.1;dirty=true;}
+    else if(m==102){alb*=.85+.3*vn3(vL*20.);spec=.02;shin=.2;}
+    else if(m==103){spec=.5;shin=9.3;clear=.6;clearR=.08;}
+    else if(m==104){spec=.6;shin=9.3;metal=.6;}
+    else if(m==105){spec=.1;shin=3.6;}
+    else if(m==106){spec=.4;shin=14.;clear=.8;clearR=.06;}
+    /* (Salt & Sand's highlight to this shader's roughness: 1.7 times the roughness its tightness stands for, which
+       is how the surfaces the two shaders share line up (rims, calipers, carbon, the underside), and rougher still
+       where it gives almost no highlight at all (cloth, carpet, rubber)) */
+    rough=clamp(1.7*sqrt(2./(shin+2.))+max(0.,.1-spec)*2.5,.045,1.);
+  }
   else if(m==0&&em>0.){emc=alb*em*K*.6;}
   /* mud, measured up the car itself (wheels from their own hub) */
   if(dirty){float h=vL.y+uMudOff;float k=mud(vL,h);if(k>0.){alb=mix(alb,mudCol(vL,h),k);metal*=1.-k;clear*=1.-k;rough=mix(rough,.9,k);flake*=1.-k;}}
@@ -124,7 +184,11 @@ void main(){
   vec3 Rb=reflect(-V,Nf);vec3 base=env(Rb,s.rough)*envBRDF(s.F0,NoV,s.rough)*occ;
   if(s.clear>0.){float Fc=F_Sch(vec3(.04),NoV).x*s.clear;vec3 Rc=reflect(-V,N);col=col*(1.0-Fc)+base*(1.0-Fc)+env(Rc,s.clearR)*Fc;}
   else col+=base;
+#ifdef SEE_BLEND
+  oCol=vec4(col*keep,keep);
+#else
   oCol=vec4(col,1.0);
+#endif
   oNrm=vec4(octEnc(N),s.rough,0.0);
   oVel=(vCur.xy/vCur.w-vPrev.xy/vPrev.w)*.5;
 }`;

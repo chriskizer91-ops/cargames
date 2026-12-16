@@ -29,6 +29,7 @@ export class Menu{
     else if(a==='touch'){s.touch=v;o.save();this.render();}
     else if(a==='steer'){s.steer=v;o.save();this.render();}
     else if(a==='perf'){s.perf=!s.perf;o.save();this.render();}
+    else if(a==='studio'){o.studio(v==='1');this.render();}
   }
   render(){
     const o=this.o,s=o.settings,chip=(a,v,l,on)=>`<button class="chip${on?' on':''}" data-a="${a}" data-v="${v}">${l}</button>`;
@@ -52,6 +53,9 @@ export class Menu{
       ${row('Units',chip('units','mph','MPH',s.units==='mph')+chip('units','kmh','KM/H',s.units==='kmh'))}
       <div class="head">Graphics</div>${row('Quality',chip('quality','mobile','Mobile',s.quality==='mobile')+chip('quality','low','Low',s.quality==='low'),
         'Shiftlight 3\'s two lightest levels. Mobile is made for phones; Low adds motion blur, a sharper reflection probe and more haze steps. Changing it reloads the page.')}
+      ${(()=>{const st=o.studioOf&&o.studioOf(),on=!!+s.studio;
+        const what=!st?'This car has no Studio model: it is the game\'s own either way.':st.state==='ready'?`This car: ${st.kind}, ${Math.round(st.tris).toLocaleString('en-US')} triangles.`:st.state==='building'?`This car\'s ${st.kind} model is being built (a few seconds).`:st.state==='failed'?'This car\'s Studio model could not be built here.':`This car has a ${st.kind} model.`;
+        return row('Car model',chip('studio','1','Studio',on)+chip('studio','0','Game\'s own',!on),'Studio: every car at its most detailed (600,000 to 900,000 triangles: cabin, underside, engine bay), built the first time you drive it. It needs about 100 MB of graphics memory a car: made for a laptop. '+what);})()}
       ${row('Readout',chip('perf','1',s.perf?'On':'Off',s.perf),'Frame rate and render size (P on a keyboard).')}
       <div class="head">Sound</div>${row('Volume',[0,.25,.5,.75,1].map(v=>chip('vol',v,Math.round(v*100)+'%',Math.abs(s.volume-v)<.01)).join(''))}
       ${row('Heard from',chip('hear','bay','Like the bay',s.hear==='bay')+chip('hear','camera','From the camera',s.hear==='camera'))}

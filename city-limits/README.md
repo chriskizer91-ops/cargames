@@ -38,6 +38,25 @@ Open `dist/city-limits.html` in a browser with WebGL2 (a phone held sideways, or
     "is this point on a road" (`RoadIndex.on`), nothing in the query makes garbage, and the rock mounds and the
     bog are only looked at near them: 60 to 95 microseconds a step, 15 to 45 collections a minute. The ground it
     gives is the same ground, bit for bit, at a million points (`tools/groundcheck.mjs`).
+- **The Studio cars** (Dec 2026): every car at its most detailed, as Salt & Sand and Mud Lab's bay show them. The
+  page carries no model of them: it carries the kit that builds them (`s2/`: Salt Mini Plus's `models/src` and Salt &
+  Sand's own `s2Make`, 936 KB of text) and builds a car in a background worker the first time you drive it (4 to 10
+  seconds; the game's own car stands in, and a line on the screen says when the Studio one comes on).
+  - **Studio 2** for the nine builds that have one: the SUV (Stock, Sleeper, Rock & Mud), the Coupe (Stock, GT), the
+    Hatch (Stock, Group B), the Wedge (Stock, Night Runner). 590,000 to 890,000 triangles each against the game's
+    own 46,000 to 61,000: the body, a finished cabin behind real glass, the whole underside, the engine bay, the
+    wheels and the brakes behind them.
+  - **Studio** (520,000 to 620,000 triangles) for the electric sedan and the two hypercars, which have no Studio 2
+    yet. The Electric Race has neither and stays the game's own. `s2/README.md` has the table.
+  - Drawn by `src/render/s2.js` (the worker, the pieces up to the graphics card one a frame, the last two cars kept)
+    and `src/render/hdcar.js` (each piece placed from the physics: what turns of a wheel, and what only steers). The
+    car shader (`glsl/hdcar.js`) has the Studio kit's surfaces (ids 70 to 108) with Salt & Sand's numbers, and the
+    windows and clear lenses are laid over the cabin in the renderer's glass pass.
+  - **In the garage** a rig is drawn as the Studio car of the build it was laid over: the paint is yours, the
+    tyres' size is yours (the wheels are scaled to it), and the suspension sits where the physics puts it. The
+    wheels' style and the arch flares are the build's own, as modelled.
+  - **MENU > Graphics > Car model** switches between Studio and the game's own. Studio is the start on a laptop and
+    off on a phone: a car is about 100 MB on the graphics card, and its shadows are drawn from the whole model.
 - **Car drawing:** `src/render/hdcar.js` and `glsl/hdcar.js` draw the Dirt Sleeper meshes in Shiftlight's
   light (every Dirt Sleeper material, mud, liveries, plus a glow strip and underglow).
 - **The world:** `src/world/clmap.js` + `clcity.js` (Shift City's generator made small: 6 x 6 blocks inside
@@ -93,11 +112,11 @@ badges, names or signature details.
 
 Needs Node 18 or newer. `npm install` fetches esbuild (the build) and Playwright (only the screenshot and
 in-page check tools). `build/` is made by the build and isn't kept; `dist/city-limits.html` is the whole game
-in one file.
+in one file (1.8 MB, about half of it the Studio cars' kit).
 
 ```
 npm install
-node tools/build.mjs                 # dist/city-limits.html
+node tools/build.mjs                 # dist/city-limits.html (--lite: without the Studio cars' kit, about 1 MB smaller)
 node tools/proving.js [ids]          # 0-60, quarter mile, top speed, 60-0 on flat tarmac
 node tools/drive_check.mjs [ids] [level]   # robots on every road: distance, stuck, rolls, NaNs
 node tools/worldcheck.mjs            # world sizes, timings, ground samples
@@ -106,6 +125,8 @@ node tools/crash_check.mjs [ids] [olddir]   # a rollover, a car set on its side,
 node tools/groundcheck.mjs [oldsrc] [points]   # the ground against an older checkout's src/, bit for bit
 node tools/tour.mjs dir places|cars  # screenshots (headless, software GL: slow)
 node tools/cars.mjs dir ids yaw      # the cars on the title spot, no HUD
+node tools/s2_check.mjs [ids]        # every Studio car built here in Node: its model, triangles, pieces
+node tools/studio_shot.mjs dir [ids] [yaws]   # each car in the page as the game's own, then as its Studio model
 node tools/phone.mjs dir             # a Pixel 7a held sideways: title and touch controls
 node tools/par.mjs [ids] [--show]    # robots set the medal times (src/game/pars.js)
 node tools/game_check.mjs dir [phone]   # garage, a job, a challenge run, in the page

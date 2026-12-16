@@ -14,6 +14,7 @@
    ===================================================================================== */
 import {Renderer} from '../render/renderer.js';
 import {HDCarRenderer,carDraw} from '../render/hdcar.js';
+import {StudioCars} from '../render/s2.js';
 import {DRS} from '../render/drs.js';
 import {Particles} from '../render/particles.js';
 import {FlatsView} from '../render/flatsgeo.js';
@@ -41,7 +42,9 @@ const $=id=>document.getElementById(id);
 const Q=new URLSearchParams(location.search);
 const COARSE=matchMedia('(pointer: coarse)').matches;
 /* ---------- settings ---------- */
-const DEFAULTS={quality:COARSE?'mobile':'low',mode:null,level:'middle',cam:'chase',units:'mph',volume:.8,touch:'auto',steer:'slide',hear:'bay',body:'fuller',scale:'auto',perf:false,flatsRec:null};
+const DEFAULTS={quality:COARSE?'mobile':'low',mode:null,level:'middle',cam:'chase',units:'mph',volume:.8,touch:'auto',steer:'slide',hear:'bay',body:'fuller',scale:'auto',perf:false,flatsRec:null,
+  /* the car drawn as its Studio model (s2.js): on for a laptop, off for a phone (about 100 MB of graphics memory a car) */
+  studio:COARSE?0:1};
 const settings=(()=>{let s={};try{s=JSON.parse(localStorage.getItem('cl-settings')||'{}');}catch(e){}return Object.assign({},DEFAULTS,s);})();
 for(const k of Object.keys(DEFAULTS))if(Q.has(k))settings[k]=isNaN(+Q.get(k))?Q.get(k):+Q.get(k);
 if(!['mobile','low'].includes(settings.quality))settings.quality='mobile';
@@ -52,7 +55,7 @@ export const LEVELS=[['kids','Kids','Every helper on, extra grip, and it puts it
 /* ---------- boot ---------- */
 const canvas=$('view'),hudC=$('hud'),bootMsg=$('bootMsg');
 const say=t=>{bootMsg.textContent=t;};
-let R,W,GW,CR,flatsView,hud,input,touch,cam,drs,menu,sound,flatsRun,PS;
+let R,W,GW,CR,studio,flatsView,hud,input,touch,cam,drs,menu,sound,flatsRun,PS;
 /* the game: the save, the garage, the challenges and the run at one, the town's jobs, the lights */
 let P=null,garage,CH,QL,quests=null,marks,run=null,ask=null,dismissed=null,objKey='';
 let car=null,carT=null,bi=0,state='boot',time=0,acc=0,camLast=null,frameMs=16,lastT=0,highBeam=false,flipT=0,lightsOn=true;
@@ -67,6 +70,12 @@ async function boot(){
   R.loadWorld({geo:W.geo,lights:W.lights,info:W.info},null);
   GW=new HD.GroundWorld(W.groundAt,W.colliders,1e9);
   CR=new HDCarRenderer(R);
+  /* the Studio cars: built when wanted, a line on the screen as one starts and as it comes on */
+  studio=new StudioCars(CR,{keep:COARSE?1:2,note:(st,k,S)=>{if(!hud||!car||studio.keyOf(car.build)!==k)return;const nm=(car.build.kit?HD.BUILDS.find(b=>b.id===k):car.build).name.toUpperCase(),kind=studio.status(car.build).kind.toUpperCase();
+    if(st==='building')hud.message('BUILDING THE '+kind+' '+nm,'#9fd8ff',3);
+    else if(st==='ready')hud.message(kind+' '+nm+'  '+Math.round(S.tris).toLocaleString('en-US')+' TRIANGLES','#5dff7a',3.5);
+    else hud.message('NO '+kind+' MODEL HERE: THE GAME\'S OWN CAR','#ffb14f',3.5);}});
+  studio.setOn(!!+settings.studio);
   flatsView=new FlatsView(R);
   /* dust, tyre smoke and mud (Shiftlight's puff pool; no rain in the desert, so the rain mask is empty) */
   PS=new Particles(R,{n:2,data:new Float32Array(8),params:[-1e5,-1e5,1/2e5,0]},{rainN:1,splashN:1});PS.rain.on=0;
@@ -87,6 +96,7 @@ async function boot(){
     level:id=>{settings.level=id;save();car.setAssists(id);},
     quality:q=>{settings.quality=q;save();location.reload();},
     camera:m=>{cam.mode=CAM_MODES.indexOf(m);settings.cam=m;save();},
+    studio:on=>{settings.studio=on?1:0;save();studio.setOn(on);},studioOf:()=>car&&studio.status(car.build),
     volume:v=>{settings.volume=v;save();sound.setVolume(v);},
     hear:()=>{save();sound.configure(settings);},
     garage:()=>{menu.close();openGarage();},reset:()=>{resetCar();pause(false);}});
@@ -102,12 +112,12 @@ async function boot(){
     if(e.code==='Enter'||e.code==='NumpadEnter'){if(state==='talk')closeDialog(true);else if(state==='result')closeResult();else if(state==='drive'&&ask)startChal(ask);}});
   addEventListener('resize',fit);fit();
   requestAnimationFrame(frame);
-  window.__game={W,R,get car(){return car;},settings,setInput:f=>{autoInput=f;},spawn:i=>spawn(i),placeAt,HD,cam,state:()=>state,go:()=>startDriving(),
+  window.__game={W,R,CR,get car(){return car;},settings,setInput:f=>{autoInput=f;},spawn:i=>spawn(i),placeAt,HD,cam,state:()=>state,go:()=>startDriving(),
     hold:on=>{hold=on;},frame:(dt=1/30)=>{frame(0,dt);},
     /* step the physics only (no drawing) for t seconds */
     sim:(t,dt=1/60)=>{for(let k=0;k<t/dt;k++){const {ev}=step(dt);}},
     shot:()=>{frame(0,1/30);const gl=R.gl;gl.finish();const c=document.createElement('canvas');c.width=canvas.width;c.height=canvas.height;const g=c.getContext('2d');g.drawImage(canvas,0,0);g.drawImage(hudC,0,0);return c.toDataURL('image/png');},
-    toTitle,chooseMode,openGarage,startChal:id=>startChal(CH.find(c=>c.id===id)),CH,get run(){return run;},get P(){return P;},get quests(){return quests;},garage,spawnRig,
+    toTitle,chooseMode,openGarage,studio,startChal:id=>startChal(CH.find(c=>c.id===id)),CH,get run(){return run;},get P(){return P;},get quests(){return quests;},garage,spawnRig,
     talk:who=>{const o=quests.offerOf(who);if(o)openDialog({who,q:o});}};
 }
 let autoInput=null;
@@ -338,7 +348,7 @@ function effects(dt){
 /* the car as the renderer and the camera want it */
 function hdView(){
   const d=carDraw(car,carT),b=car.build,night=1;
-  return Object.assign(d,{key:'you',T:carT,build:b,self:true,lamp:lightsOn?1:0,brake:car.brkIn>.05?1:0,rev:car.rev?1:0,ind:[0,0],dirt:b.dirt||0,
+  return Object.assign(d,{key:'you',T:carT,S:studio.get(b),build:b,self:true,lamp:lightsOn?1:0,brake:car.brkIn>.05?1:0,rev:car.rev?1:0,ind:[0,0],dirt:b.dirt||0,
     glow:b.glow||[0,0,0],metal:b.metal??.55,emK:3});
 }
 function carLights(){
@@ -443,7 +453,7 @@ function frame(now,manualDt){
   else{lastT=0;}
   const dt=manualDt!==undefined?manualDt:Math.min(.05,Math.max(.001,(now-(lastT||now))/1000));if(manualDt===undefined)lastT=now;frameMs=frameMs*.9+dt*1000*.1;
   if(state==='boot')return;
-  const {ev}=step(dt);
+  const {ev}=step(dt);studio.tick();
   if(drs.enabled&&state==='drive'){const s0=drs.scale;drs.update(dt*1000,R.gpuMs);if(Math.abs(drs.scale-s0)>.001)R.resize(R.W,R.H,drs.scale);}
   render(dt,ev);
 }
