@@ -2,9 +2,9 @@
 
 One map: the town, the high country round it, the salt flats, the white sand dunes, the pass and the Great Dune's summit. Drive it in the Rock & Mud or the stock SUV, or fly the bush plane.
 
-This folder holds the game as Christopher shared it on Dec 19, 2026, and two look passes on top of it: the dunes, then the salt flats.
+This folder holds the game as Christopher shared it on Dec 19, 2026, and three look passes on top of it: the dunes, the salt flats, then the Great Dune's snow and rock.
 
-![Look 2, before and after](docs/pictures/look-2-before-and-after.jpg)
+![Look 3, before and after](docs/pictures/look-3-before-and-after.jpg)
 
 ## Play it
 
@@ -12,7 +12,7 @@ Open one of these in Chrome or Edge. Each is one file and needs no internet.
 
 | File | What it is |
 |---|---|
-| `build/Redline-County-6-The-Great-Dune-Look-2.html` | The game with look passes 1 and 2 (23.8 MB). Its corner label ends "Look 2". |
+| `build/Redline-County-6-The-Great-Dune-Look-3.html` | The game with look passes 1, 2 and 3 (23.8 MB). Its corner label ends "Look 3". |
 | `original/Redline-County-6-The-Great-Dune.html` | The game exactly as shared (23.7 MB). |
 
 ## Look pass 1: the dunes (Dec 19, 2026)
@@ -60,6 +60,33 @@ The phone setting draws no fine ground detail at all, so on Mobile and Low the s
 | Trailhead | No new plants |
 | Salt flats, Mobile | Runs; salt unchanged |
 
+![Look 2, before and after](docs/pictures/look-2-before-and-after.jpg)
+
+## Look pass 3: the Great Dune's snow and rock (Dec 19, 2026)
+
+The Dune is sand all the way up, as Christopher wants it, and stays so.
+
+- **Wind-carved snow.** The summit's snow was one smooth sheet. It now has sastrugi, the ridges a west wind carves in packed snow: long down the wind, narrow across it, a hand tall, with bluish hollows and a finer set over them.
+- **A drifted snow line.** Between 7,000 and 8,000 ft the snow used to fade in, sand turning slowly whiter over 300 m of climb. Now each spot is snow or sand: streaks and tongues lying down the wind, more of them the higher you go and more on the lee side of every rise.
+- **Glitter.** Close up, a crystal face in a few hundred catches the sun, each tilted its own way.
+- **Rock through the sand.** Here and there the rock the Dune buried shows: low ledges of tilted, bedded stone and spreads of broken stone. They come in fields a few hundred metres apart, never beside the Pass or the Leap, and wear snow on top above the snow line.
+
+The rock is low on purpose, about hub height on level ground. Nothing added by these passes is solid, and a boulder the truck drove through would look wrong.
+
+The phone setting draws no fine ground detail, so on Mobile and Low the snow has the drifted line but not the ridges or glitter.
+
+### Checked
+
+| Where | Result |
+|---|---|
+| Summit, High | Sastrugi across the snow; 8 snow-capped rocks in view |
+| The snow line (7,900 ft), High | Snow with crisp streaks of bare sand; 43 rocks in view |
+| Lower Dune (5,200 ft), High | Gold sand with ripples; rock only where a field falls |
+| The Pass, dunes, trailhead | Unchanged from Look 2 |
+| Summit, Mobile | Runs |
+
+Seen while testing, and there before these passes: below the summit a dark band crosses the sky near the horizon.
+
 Not yet tested on Christopher's laptop or Pixel 7a.
 
 ## How the look passes are kept
@@ -68,8 +95,8 @@ The game is one file, and that file is its source. So the passes are kept as one
 
 | File | What it holds |
 |---|---|
-| `look/changes.py` | Each change: the exact text in the original and what replaces it. The sand's and the salt's shading, the plants' wind, the hooks that draw them, the corner label. |
-| `look/life.js` | The new code that grows things on the sand and at the salt's edge: the six shapes, the rules for where each grows, and the drawing. |
+| `look/changes.py` | Each change: the exact text in the original and what replaces it. The sand's, the salt's and the snow's shading, the plants' wind, the hooks that draw them, the corner label. |
+| `look/life.js` | The new code that grows things on the sand and at the salt's edge, and lays rock on the Great Dune: the shapes, the rules for where each grows, and the drawing. |
 | `look/build.py` | Applies the changes to the original and writes the file in `build/`. |
 
 ```
@@ -77,13 +104,13 @@ python3 look/build.py
 python3 look/build.py --check
 ```
 
-The first writes the build. The second builds in memory and compares with the file in `build/`; on Dec 19, 2026 they were the same, byte for byte. The Look 1 file is in this branch's history (commit `e02471c`). Every change must be found exactly once in the original, or the build stops and says which one.
+The first writes the build. The second builds in memory and compares with the file in `build/`; on Dec 19, 2026 they were the same, byte for byte. The Look 1 and Look 2 files are in this branch's history (commits `e02471c` and `31c748b`). Every change must be found exactly once in the original, or the build stops and says which one.
 
 In the game, `window.__rcLife()` in the browser's console gives the count of each plant in view.
 
 ## What comes next
 
-1. The Great Dune and summit: rock breaking through the sand, snow in drifts.
-2. The high country's trees: rougher bark, real branches near the truck.
+1. The high country's trees: rougher bark, real branches near the truck.
+2. Making the larger things solid, so bigger rock could stand on the Dune.
 
 ![The four places before](docs/pictures/four-places-before.jpg)

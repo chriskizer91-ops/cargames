@@ -24,6 +24,12 @@
    grows more the nearer it is; a plot with salt all round it grows nothing.
    The ring of bare dirt round the high country's square, between it and the salt or the sand, grows as open sand
    does.
+   LOOK PASS 3, ROCK THROUGH THE GREAT DUNE. The Dune is sand all the way up, and stays so. Here and there the rock
+   it buried shows: low ledges of tilted, bedded stone no taller than a wheel's hub on level ground (a little more on
+   the downhill side of a slope), and spreads of broken stone
+   round them. They come in fields a few hundred metres apart with clean sand between, on any slope short of a slip
+   face, never within 16 m of the Pass or the Leap. Above the snow line they wear snow on top. Low on purpose:
+   nothing here is solid, and a boulder the truck drove through would look wrong.
    Switched off with the trees (Dev: off.trees). window.__rcLife has the counts.
    ===================================================================================== */
 const RCLIFE={plots:new Map(),hol:new Map(),mar:new Map(),forms:null,tris:0,n:0,ms:0,made:0,g:{y:0,n:[0,1,0],surf:''},active:false};
@@ -118,6 +124,38 @@ function rcLifeForms(){
     for(let j=0;j<11;j++){const a=r(0,TAU),rad=r(.05,.55),x=co(a)*rad,z=si(a)*rad,rx=r(.03,.085),ry=rx*r(.3,.55),rz=rx*r(.6,1.),col=j%4===0?[.3,.27,.25,2]:[.62,.59,.53,2],k=r(.8,1.1);
       const V=[[1,0,0],[-1,0,0],[0,1,0],[0,-1,0],[0,0,1],[0,0,-1]].map(q=>B.v(x+q[0]*rx,ry*.35+q[1]*ry,z+q[2]*rz,q[0],q[1]+.25,q[2],col,k*(.8+.25*q[1]),0));
       for(const [i,jj,kk] of [[0,2,4],[4,2,1],[1,2,5],[5,2,0],[0,4,3],[4,1,3],[1,5,3],[5,0,3]])B.tri(V[i],V[jj],V[kk]);}});
+  /* A LEDGE OF BEDDED ROCK: four slabs, each a rough many-sided plate, stacked and stepping back, all dipping the same
+     way: strata the sand has left showing. With snow, each slab's top is white */
+  const ledge=snowy=>B=>{
+    let y=-.2;
+    for(let s=0;s<3;s++){
+      const R0=.9-.2*s,cx=.13*s+r(-.06,.06),cz=r(-.14,.14)*s,th=r(.08,.14),n=8,bot=[],top=[],k=.78+.3*rng(),dip=.11;
+      for(let i=0;i<n;i++){const a=i/n*TAU+r(-.2,.2),rad=R0*r(.72,1.08),x=cx+co(a)*rad,z=cz+si(a)*rad*.8,nx=co(a),nz=si(a);
+        bot.push(B.v(x*1.03,y-.05+dip*x,z*1.03,nx,-.1,nz,[.24,.195,.16],k*.62,0));
+        top.push(B.v(x,y+th+dip*x,z,nx,.55,nz,[.28,.23,.185],k*(.85+.25*rng()),0));}
+      for(let i=0;i<n;i++){const j=(i+1)%n;B.quad(bot[i],bot[j],top[j],top[i]);}
+      const tc=snowy?[.82,.85,.9,2]:[.32,.265,.215],cap=[],c0=B.v(cx,y+th+dip*cx+.012,cz,-dip,1,0,tc,snowy?1:k*1.08,0);
+      for(let i=0;i<n;i++){const a=i/n*TAU,nx=co(a)*.25-dip,nz=si(a)*.25;
+        /* (the cap's own ring, so the top is lit as a top and the sides as sides) */
+        const P=[cx+(co(a)*R0*.9),0,cz+si(a)*R0*.72];cap.push(B.v(P[0],y+th+dip*P[0]+.004,P[2],nx,1,nz,tc,snowy?r(.93,1.02):k*r(.92,1.12),0));}
+      for(let i=0;i<n;i++)B.tri(c0,cap[i],cap[(i+1)%n]);
+      y+=th*r(.75,.95);}};
+  form('ledge',300,1e9,ledge(false));
+  /* BROKEN STONE: a spread of angular pieces, each face flat and lit on its own */
+  const scree=snowy=>B=>{
+    for(let j=0;j<15;j++){
+      const a=r(0,TAU),rad=r(.1,1.35),x=co(a)*rad,z=si(a)*rad,sx=r(.06,.19),sy=sx*r(.4,.75),sz=sx*r(.6,1.1),yaw=r(0,TAU),k=r(.75,1.15);
+      const Q=[[1,0,0],[-1,0,0],[0,1,0],[0,-1,0],[0,0,1],[0,0,-1]].map(q=>{const jx=q[0]*sx*r(.75,1.2),jy=q[1]*sy*r(.75,1.2),jz=q[2]*sz*r(.75,1.2);
+        return [x+co(yaw)*jx+si(yaw)*jz,sy*.3+jy,z-si(yaw)*jx+co(yaw)*jz];});
+      for(const [i0,i1,i2] of [[0,2,4],[4,2,1],[1,2,5],[5,2,0],[0,4,3],[4,1,3],[1,5,3],[5,0,3]]){
+        const P0=Q[i0],P1=Q[i1],P2=Q[i2],ux=P1[0]-P0[0],uy=P1[1]-P0[1],uz=P1[2]-P0[2],vx=P2[0]-P0[0],vy=P2[1]-P0[1],vz=P2[2]-P0[2];
+        let nx=uy*vz-uz*vy,ny=uz*vx-ux*vz,nz=ux*vy-uy*vx;const cxm=(P0[0]+P1[0]+P2[0])/3-x,czm=(P0[2]+P1[2]+P2[2])/3-z,cym=(P0[1]+P1[1]+P2[1])/3-sy*.3;
+        if(nx*cxm+ny*cym+nz*czm<0){nx=-nx;ny=-ny;nz=-nz;}
+        const nl=Math.hypot(nx,ny,nz)||1,up=ny/nl,col=snowy&&up>.45?[.82,.85,.9,2]:[.28,.23,.19],kk=snowy&&up>.45?1:k*(.7+.4*Math.max(0,up));
+        B.tri(B.v(P0[0],P0[1],P0[2],nx,ny,nz,col,kk,0),B.v(P1[0],P1[1],P1[2],nx,ny,nz,col,kk,0),B.v(P2[0],P2[1],P2[2],nx,ny,nz,col,kk,0));}}};
+  form('scree',520,75,scree(false));
+  form('ledgeSnow',300,1e9,ledge(true));
+  form('screeSnow',520,75,scree(true));
   return forms;}
 /* (small, even noise for the drifts: 0 to 1, the same for the same place) */
 const rcLh=(i,j)=>{let n=Math.imul(i,374761393)^Math.imul(j,668265263);n=Math.imul(n^n>>>13,1274126177);return((n^n>>>16)>>>0)/4294967296;};
@@ -136,12 +174,13 @@ function rcLifeMargin(i,j){const k=(i+20000)*40000+(j+20000),M=RCLIFE.mar;let m=
       if(s==='sand'||s==='dirt'||s==='grass'||s==='trail'||s==='mud')n+=d<40?1.5:1;}
     m=Math.min(1,n/3);if(M.size>6000)M.clear();M.set(k,m);}
   return m;}
-/* kinds: 0 grass, 1 shrub, 2 yucca, 3 yucca in flower, 4 dead wood, 5 the flowering mat, 6 pebbles */
+/* kinds: 0 grass, 1 shrub, 2 yucca, 3 yucca in flower, 4 dead wood, 5 the flowering mat, 6 pebbles,
+   7 a rock ledge, 8 broken stone, 9 and 10 the same two under snow */
 function rcLifePlot(pi,pj){
   const rand=mulberry(Math.imul(pi*73856093^pj*19349663,0x9e3779b1)+977),arr=[],G=RCLIFE.g,x0=pi*16,z0=pj*16;
   /* (the hollows at the plot's four corners are only worked out once a spot on it turns out to be sand: most plots of
      the county have none, and cost next to nothing) */
-  let h00=-1,h10=0,h01=0,h11=0,m00=-1,m10=0,m01=0,m11=0,lo=1e9,hi=-1e9;const A=WG.mlA||{};
+  let h00=-1,h10=0,h01=0,h11=0,m00=-1,m10=0,m01=0,m11=0,road=-1,lo=1e9,hi=-1e9;const A=WG.mlA||{};
   for(let k=0;k<49;k++){
     const fx=((k%7)+.08+.84*rand())/7,fz=(((k/7)|0)+.08+.84*rand())/7,x=x0+fx*16,z=z0+fz*16;
     const pick=rand(),kr=rand(),yaw=rand()*TAU,size=rand(),tint=rand(),keep=rand();
@@ -149,6 +188,16 @@ function rcLifePlot(pi,pj){
     groundInto(x,z,G);const salt=G.surf==='strip',sq=Math.max(Math.abs(x-A.x-A.cu),Math.abs(z-A.z-A.cv));
     /* (the high country's rim: the ring of bare dirt where its square meets the salt and the sand grows as open sand does) */
     const rim=G.surf==='dirt'&&sq>A.h&&sq<A.h+A.m+24;
+    /* (the Great Dune itself, the only dirt outside the high country: rock shows through it in fields) */
+    const dune=G.surf==='dirt'&&sq>=A.h+A.m+24;
+    if(dune){
+      if(G.n[1]<.8)continue;const y0=G.y,field=.6*rcLn(x/143+9.1,z/143-4.2)+.4*rcLn(x/37-1.7,z/37+6.6);
+      if(pick>.003+.3*sst(.63,.8,field))continue;
+      /* (not beside the Pass or the Leap) */
+      if(road<0){road=0;for(const [ux,uz] of [[16,0],[-16,0],[0,16],[0,-16],[0,0]]){groundInto(x0+8+ux,z0+8+uz,G);if(G.surf==='asphalt'||G.surf==='gravel'||G.surf==='concrete')road=1;}}
+      if(road)continue;
+      const snowy=y0>2300+70*(rcLn(x/31+2.2,z/31+8.8)-.5)?2:0,kind=(kr<.4?7:8)+snowy,sc=kind===7||kind===9?.6+.55*size:.7+.6*size,tn=.85+.32*tint;
+      lo=Math.min(lo,y0);hi=Math.max(hi,y0);arr.push(x,y0,z,yaw,sc,kind,keep,tn,tn*(.96+.06*kr),tn*(.92+.1*size));continue;}
     if(!salt&&!rim&&G.surf!=='sand'||G.n[1]<.9||G.y>200)continue;
     const gy=G.y,gn=G.n[1];
     if(salt){

@@ -70,7 +70,7 @@ ch(VSW,"""    /* (look pass 1) what grows on the sand (39.25): the verges' wind,
 """+VSW)
 
 # ---- 4. the build's name in the corner, so the two files can be told apart ------------------------------------
-ch("const ML_BUILD='Redline County · One Map 6 · The Great Dune';","const ML_BUILD='Redline County · One Map 6 · The Great Dune · Look 2';")
+ch("const ML_BUILD='Redline County · One Map 6 · The Great Dune';","const ML_BUILD='Redline County · One Map 6 · The Great Dune · Look 3';")
 
 # =================================================================================================================
 # LOOK PASS 2: THE SALT FLATS
@@ -121,4 +121,40 @@ NEW="""        /* (look pass 2) THE SALT'S RIDGES. The crust was flat, with dark
         gG+=sg*sw;
 #endif
         }"""
+ch(OLD,NEW)
+
+# =================================================================================================================
+# LOOK PASS 3: THE GREAT DUNE'S SNOW
+# =================================================================================================================
+OLD="""        float sn=smoothstep(2130.,2440.,W+170.*(nb-.5)+40.*(vn(wa*.031)-.5))*smoothstep(.84,.93,N.y)*mt;
+        alb=mix(alb,vec3(.8,.83,.9),sn*.95);spec=mix(spec,.12,sn);gG*=1.-.8*sn;"""
+NEW="""        /* (look pass 3) THE SNOW, AS THE WIND LEAVES IT. It was one smooth white sheet with a soft edge, the sand's
+           ripples showing faintly through it. Now:
+           - where it lies: the same band of height (7,000 to 8,000 ft), but drifted. The band was a fade, sand
+             turning slowly whiter over 300 m of climb. Now it is snow or sand: streaks and tongues lying down the
+             wind's way, a few metres to a hundred long, more of them the higher you go, and more on the lee
+             (east-facing) side of every rise
+           - its surface: sastrugi, the ridges a west wind carves in packed snow, long down the wind and narrow across
+             it, a hand tall, with a finer set over them. Real relief (the bump), in place of the sand's ripples
+           - packed slab a little greyer than fresh drift, in patches
+           - and it glitters: a crystal face in a few hundred catches the sun, each tilted its own way, so they come
+             and go as you move */
+        /* (how far up the snow's own band this is, 0 at 7,000 ft to 1 at 8,000, leaning to the lee; and the drift
+           pattern it is weighed against, long down the wind at three sizes: where the first passes the second there is
+           snow, whole, and where it does not there is sand. So the band fills in from scattered streaks at its foot
+           to a few bare windows near its top) */
+        float sa=(W+170.*(nb-.5)+40.*(vn(wa*.031)-.5)-2130.)/310.+.22*N.x;
+        float sp=.5*vn(wa*vec2(.012,.06)+11.)+.3*vn(wa*vec2(.05,.24)+3.)+.2*(.5+(vn(wa*vec2(.2,.9)+8.)-.5)*sat(1.-gFP/6.));
+        float sn=smoothstep(-.06,.06,sa-(.1+.8*sp))*smoothstep(.84,.93,N.y)*mt;
+        vec3 snc=vec3(.8,.83,.9)*(.955+.08*vn(wa*.021+5.));vec2 sng=vec2(0.);
+#ifndef LEAN_D
+        if(sn>.01){float f1=near(.55),f2=near(.03);
+          if(f1>0.){vec3 sv=vnd(wa*vec2(.33,1.7)+vec2(2.,7.)),sb=vnd(wa*vec2(.9,4.3)+vec2(13.,5.));
+            float ra=1.-abs(2.*sv.x-1.),rb=1.-abs(2.*sb.x-1.);
+            sng=(-2.*sign(2.*sv.x-1.)*sv.yz*vec2(.33,1.7)*.12-2.*sign(2.*sb.x-1.)*sb.yz*vec2(.9,4.3)*.022*near(.2))*f1;
+            snc*=1.+(.07*(ra-.5)+.03*(rb-.5))*f1;snc=mix(snc,snc*vec3(.84,.9,.98),(1.-ra)*(1.-ra)*.55*f1);}
+          if(f2>0.){vec2 gc=floor(wa*120.);float gl=step(.992,h12(gc))*f2*sn;
+            sng+=(vec2(h12(gc+3.1),h12(gc+7.7))-.5)*1.7*gl;spec=mix(spec,1.,gl);shin=mix(shin,260.,gl);}}
+#endif
+        alb=mix(alb,snc,sn*.95);spec=mix(spec,.12,sn);gG=mix(gG,sng,sn);"""
 ch(OLD,NEW)
