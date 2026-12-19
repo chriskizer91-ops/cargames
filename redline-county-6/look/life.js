@@ -17,9 +17,16 @@
    - The sun's first two shadow maps draw them (the first only on Low, none on Mobile).
    - Leaves and blades are material 39.25: shaded as the verges' plants are (39), swaying in the same wind, but left
      out of the soil's ruts and heights (13_lit's vertex shader), which belong to the soil square alone.
+   LOOK PASS 2, THE SALT'S EDGE. Nothing grows on open salt. Where the salt meets other ground (the high country's
+   edge, the sand across the highway) there is a band of the few things that stand salt: low red-green mounds of
+   pickleweed (the shrub, small and dark), tufts of salt grass (the grass, short and pale), a pebble scatter. A plot
+   on the salt asks how near that other ground is (eight looks, 25 and 60 m out north, south, east and west) and
+   grows more the nearer it is; a plot with salt all round it grows nothing.
+   The ring of bare dirt round the high country's square, between it and the salt or the sand, grows as open sand
+   does.
    Switched off with the trees (Dev: off.trees). window.__rcLife has the counts.
    ===================================================================================== */
-const RCLIFE={plots:new Map(),hol:new Map(),forms:null,tris:0,n:0,ms:0,made:0,g:{y:0,n:[0,1,0],surf:''},active:false};
+const RCLIFE={plots:new Map(),hol:new Map(),mar:new Map(),forms:null,tris:0,n:0,ms:0,made:0,g:{y:0,n:[0,1,0],surf:''},active:false};
 function rcLifeForms(){
   const rng=mulberry(0x51a7e3),r=(a,b)=>a+(b-a)*rng(),co=Math.cos,si=Math.sin,forms=[];
   function form(name,limit,reach,build){
@@ -121,18 +128,43 @@ function rcLifeHollow(i,j){const k=(i+20000)*40000+(j+20000),H=RCLIFE.hol;let h=
   if(h===undefined){const x=i*16,z=j*16,G=RCLIFE.g;groundInto(x,z,G);const y=G.y;groundInto(x-30,z,G);const a=G.y;groundInto(x+30,z,G);
     h=sst(.25,2.8,(a+G.y)*.5-y);if(H.size>6000)H.clear();H.set(k,h);}
   return h;}
+/* how near this corner of a plot is to ground that is not salt (0 salt all round, 1 at the salt's very edge): of eight
+   looks, 25 and 60 m out each way, how many fall on sand, dirt or grass (a road is not an edge) */
+function rcLifeMargin(i,j){const k=(i+20000)*40000+(j+20000),M=RCLIFE.mar;let m=M.get(k);
+  if(m===undefined){const x=i*16,z=j*16,G=RCLIFE.g;let n=0;
+    for(const d of [25,60])for(const [ux,uz] of [[1,0],[-1,0],[0,1],[0,-1]]){groundInto(x+ux*d,z+uz*d,G);const s=G.surf;
+      if(s==='sand'||s==='dirt'||s==='grass'||s==='trail'||s==='mud')n+=d<40?1.5:1;}
+    m=Math.min(1,n/3);if(M.size>6000)M.clear();M.set(k,m);}
+  return m;}
 /* kinds: 0 grass, 1 shrub, 2 yucca, 3 yucca in flower, 4 dead wood, 5 the flowering mat, 6 pebbles */
 function rcLifePlot(pi,pj){
   const rand=mulberry(Math.imul(pi*73856093^pj*19349663,0x9e3779b1)+977),arr=[],G=RCLIFE.g,x0=pi*16,z0=pj*16;
   /* (the hollows at the plot's four corners are only worked out once a spot on it turns out to be sand: most plots of
      the county have none, and cost next to nothing) */
-  let h00=-1,h10=0,h01=0,h11=0,lo=1e9,hi=-1e9;
+  let h00=-1,h10=0,h01=0,h11=0,m00=-1,m10=0,m01=0,m11=0,lo=1e9,hi=-1e9;const A=WG.mlA||{};
   for(let k=0;k<49;k++){
     const fx=((k%7)+.08+.84*rand())/7,fz=(((k/7)|0)+.08+.84*rand())/7,x=x0+fx*16,z=z0+fz*16;
     const pick=rand(),kr=rand(),yaw=rand()*TAU,size=rand(),tint=rand(),keep=rand();
     if(MLS.ready&&x>MLS.x0-8&&z>MLS.z0-8&&x<MLS.x0+MLS.NT*5.12+8&&z<MLS.z0+MLS.NT*5.12+8)continue;
-    groundInto(x,z,G);if(G.surf!=='sand'||G.n[1]<.9||G.y>200)continue;
+    groundInto(x,z,G);const salt=G.surf==='strip',sq=Math.max(Math.abs(x-A.x-A.cu),Math.abs(z-A.z-A.cv));
+    /* (the high country's rim: the ring of bare dirt where its square meets the salt and the sand grows as open sand does) */
+    const rim=G.surf==='dirt'&&sq>A.h&&sq<A.h+A.m+24;
+    if(!salt&&!rim&&G.surf!=='sand'||G.n[1]<.9||G.y>200)continue;
     const gy=G.y,gn=G.n[1];
+    if(salt){
+      /* (the salt's edge: never inside the high country's own square, whose strips are its own) */
+      if(sq<A.h+2)continue;
+      if(m00<0){m00=rcLifeMargin(pi,pj);m10=rcLifeMargin(pi+1,pj);m01=rcLifeMargin(pi,pj+1);m11=rcLifeMargin(pi+1,pj+1);}
+      const mg=lerp(lerp(m00,m10,fx),lerp(m01,m11,fx),fz);if(mg<=0)continue;
+      const clump=.55*rcLn(x/23+1.3,z/23+6.1)+.45*rcLn(x/7.5-2.7,z/7.5+4.9);
+      if(pick>(.08+.8*mg*mg)*sst(.3,.62,clump))continue;
+      let kind,sc,R,Gc,Bc;
+      if(kr<.6){kind=1;sc=.4+.5*size;R=lerp(.2,.13,tint);Gc=lerp(.13,.17,tint);Bc=lerp(.09,.08,tint);}
+      else if(kr<.9){kind=0;sc=.45+.4*size;R=lerp(.42,.3,tint);Gc=lerp(.4,.36,tint);Bc=lerp(.2,.17,tint);}
+      else if(kr<.97){kind=6;sc=.7+.9*size;R=Gc=Bc=.95+.2*tint;}
+      else{kind=4;sc=.5+.6*size;R=Gc=Bc=.85+.3*tint;}
+      lo=Math.min(lo,gy);hi=Math.max(hi,gy);arr.push(x,gy,z,yaw,sc,kind,keep,R,Gc,Bc);continue;}
+    if(rim)h00=h10=h01=h11=.3;
     if(h00<0){h00=rcLifeHollow(pi,pj);h10=rcLifeHollow(pi+1,pj);h01=rcLifeHollow(pi,pj+1);h11=rcLifeHollow(pi+1,pj+1);}
     const hollow=lerp(lerp(h00,h10,fx),lerp(h01,h11,fx),fz),drift=.62*rcLn(x/57+3.3,z/57-8.1)+.38*rcLn(x/17-5.7,z/17+2.9);
     const flat=sst(.9,.97,gn)*(1-sst(40,200,gy)),dens=(.02+.42*hollow+.5*sst(.46,.7,drift)*(.4+.6*hollow))*flat;

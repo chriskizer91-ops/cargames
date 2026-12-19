@@ -70,4 +70,55 @@ ch(VSW,"""    /* (look pass 1) what grows on the sand (39.25): the verges' wind,
 """+VSW)
 
 # ---- 4. the build's name in the corner, so the two files can be told apart ------------------------------------
-ch("const ML_BUILD='Redline County · One Map 6 · The Great Dune';","const ML_BUILD='Redline County · One Map 6 · The Great Dune · Look 1';")
+ch("const ML_BUILD='Redline County · One Map 6 · The Great Dune';","const ML_BUILD='Redline County · One Map 6 · The Great Dune · Look 2';")
+
+# =================================================================================================================
+# LOOK PASS 2: THE SALT FLATS
+# =================================================================================================================
+# ---- 5. a cell pattern's edge, with which way it lies and which cell this is --------------------------------------
+CE="/* mud: caked and wet low down, dry and splattered higher up; returns 0..1 coverage */"
+ch(CE,"""/* (look pass 2) the same cells as cellEdge, saying more: x how far the nearest edge is, yz the way to it (a unit
+   vector), w a number of this cell's own (0 to 1). The salt's ridges are built on it */
+vec4 cellEdgeD(vec2 p){vec2 n=floor(p),f=fract(p),mg=vec2(0.),mr=vec2(0.),to=vec2(1.,0.);float md=8.;
+  for(int j=-1;j<=1;j++)for(int i=-1;i<=1;i++){vec2 g=vec2(i,j),c=n+g,r=g+vec2(h12(c),h12(c+19.7))-f;float d=dot(r,r);if(d<md){md=d;mr=r;mg=g;}}
+  float id=h12(n+mg+7.3);
+  md=8.;for(int j=-2;j<=2;j++)for(int i=-2;i<=2;i++){vec2 g=mg+vec2(i,j),c=n+g,r=g+vec2(h12(c),h12(c+19.7))-f;
+    if(dot(mr-r,mr-r)>1e-5){vec2 dn=normalize(r-mr);float d=dot(.5*(mr+r),dn);if(d<md){md=d;to=dn;}}}
+  return vec4(md,to,id);}
+"""+CE)
+
+# ---- 6. the salt: ridges that stand up, a pitted skin -----------------------------------------------------------
+OLD="""        float crack=smoothstep(.3,.62,fbmS(wp*.012+4.1))*near(.25);
+        if(crack>0.&&DET>.3){float e=cellEdge(wp*.52);sc*=1.-(1.-smoothstep(.0,.05,e))*.26*crack;}
+#endif
+        sc=photoG(sc,T_SALT,wp);
+        alb=mix(alb,sc,sw);gG*=1.-sw*.85;gw*=1.-sw;rw*=1.-sw;}"""
+NEW="""        /* (look pass 2) THE SALT'S RIDGES. The crust was flat, with dark hairlines drawn where it had cracked, in
+           places. A salt flat is the other way up: as the crust dries it grows, runs out of room and buckles, and the
+           cracks are where it is pushed UP into low white ridges that join into many-sided pans a metre or two across.
+           So: the same cells, their edges bent a little so no pan has ruled sides. Each edge is a ridge about 15 cm
+           wide and up to two centimetres tall, rising and falling along its length, taller where the crust
+           has buckled hard (the old cracks' places) and low elsewhere, but there everywhere. Its crest is new white
+           salt; a darker damp line lies along its foot; each pan is a shade of its own, and some
+           are stained tan where the mud shows through. Over all of it the crust's
+           skin: lumps the size of a hand, pits the size of a pea. The ridges catch the sun as real relief (the
+           bump), and all of it fades out before it is smaller than a pixel */
+        vec2 sg=vec2(0.);float fp=near(.75);
+        if(fp>0.&&DET>.3){
+          float fr=near(.17),reg=.42+.58*smoothstep(.3,.62,fbmS(wp*.012+4.1)),along=.5+.7*vn(wp*1.3+vec2(5.,17.));
+          vec4 ce=cellEdgeD(wp*.68+.24*vec2(vn(wp*.83+vec2(2.,9.)),vn(wp*.83+vec2(31.,4.))));
+          float em=ce.x/.68,w=.075*(.75+.5*along),t=sat(em/w),rdg=1.-t*t*(3.-2.*t),hk=reg*along;
+          sg=ce.yz*(6.*t*(1.-t)/w)*.022*hk*fr;
+          sc*=.93+.14*ce.w*fp;sc=mix(sc,sc*vec3(.93,.88,.8),smoothstep(.62,.9,ce.w)*smoothstep(.1,.5,em)*.5*fp);
+          sc*=1.-.1*smoothstep(w,w*2.4,em)*(1.-smoothstep(w*2.4,w*6.,em))*hk*fp;
+          sc=mix(sc,vec3(.8,.8,.78),rdg*min(1.,hk*1.2)*.85*fp);
+          vec3 lump=vnd(wp*2.3+vec2(7.,3.));sg+=lump.yz*2.3*.011*near(.32);
+          float fs=near(.034);if(fs>0.){vec3 pk=vnd(wp*31.);sg+=pk.yz*31.*.0011*fs;sc*=1.+.06*(pk.x-.5)*fs;}}
+#endif
+        sc=photoG(sc,T_SALT,wp);
+        alb=mix(alb,sc,sw);gG*=1.-sw*.85;gw*=1.-sw;rw*=1.-sw;
+#ifndef LEAN_D
+        gG+=sg*sw;
+#endif
+        }"""
+ch(OLD,NEW)

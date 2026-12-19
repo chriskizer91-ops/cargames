@@ -1,13 +1,13 @@
 #!/usr/bin/env python3
-"""Put look pass 1 into Redline County 6.
+"""Put the look passes into Redline County 6.
 
-    python3 look-1/build.py            writes build/Redline-County-6-The-Great-Dune-Look-1.html
-    python3 look-1/build.py --check    builds in memory and compares with the file in build/
-    python3 look-1/build.py --sharp OUT.html
+    python3 look/build.py            writes build/Redline-County-6-The-Great-Dune-Look-2.html
+    python3 look/build.py --check    builds in memory and compares with the file in build/
+    python3 look/build.py --sharp OUT.html
                                        a test copy that holds the picture at full sharpness, for taking
                                        pictures on a machine with no graphics card (never the one to play)
 
-The game is one file, and the file is its source. So the look pass is kept as a list of changes
+The game is one file, and the file is its source. So the look passes are kept as one list of changes
 (changes.py: the exact text in the original, and what replaces it) plus one new block of code (life.js).
 Every change must be found exactly once in the original, or the build stops and says which one.
 """
@@ -16,7 +16,7 @@ import hashlib, importlib.util, os, sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
 ORIGINAL = os.path.join(ROOT, 'original', 'Redline-County-6-The-Great-Dune.html')
-OUT = os.path.join(ROOT, 'build', 'Redline-County-6-The-Great-Dune-Look-1.html')
+OUT = os.path.join(ROOT, 'build', 'Redline-County-6-The-Great-Dune-Look-2.html')
 SHARP = [("      this.min = min;\n      this.max = max;\n      this.scale = start;",
           "      this.min = 1;\n      this.max = max;\n      this.scale = 1;")]
 
