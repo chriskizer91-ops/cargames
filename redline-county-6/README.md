@@ -117,13 +117,13 @@ The town was the plainest place left: flat walls in one clean colour, every wind
 - **Pavements.** Each 4 m bay is scored into nine flags, every flag a shade of its own. Here and there one has cracked, and old gum dots the concrete.
 - **Roads.** A dark line of oil runs down the middle of each lane, heavier in some stretches. There are patches where the road was dug up and filled, black tar lines along cracks, an iron cover every forty metres or so in town, and paint worn through in places.
 
-All of it fades out with distance, the fine parts first. On Mobile and Low the town is as it was: those settings draw no fine detail.
+All of it fades out with distance, the fine parts first. On Mobile and Low the town is as it was, apart from the worn paint: those settings draw no fine detail.
 
 ### Checked
 
 | Where | Result |
 |---|---|
-| Cactus Street and Copper Street, High, by day | Windows, walls, road wear as described |
+| Cactus Street and Copper Street, High, by day | Window bars, blinds and curtains show clearly, and the oil line on the road. The finest parts (gum, cracks, sill stains, iron covers) are too small to judge from the chase camera in these test pictures |
 | Cactus Street, High, full moon | Lit windows show their bars; nothing glows that should not |
 | Cactus Street, Mobile | Runs; town unchanged |
 | Dunes, High | Unchanged |
