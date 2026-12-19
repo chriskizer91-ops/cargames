@@ -268,3 +268,83 @@ function rcLifeDraw(u,shadow,k){
   gl.uniform1f(u.uInst,0);return t;}
 window.__rcLife=()=>{const A=RCLIFE,o={n:A.n,tris:A.tris,ms:+A.ms.toFixed(2),plots:A.plots.size,made:A.made,by:{}};if(A.forms)for(const b of A.forms)o.by[b.name]=b.n+'x'+b.tris;
   try{const c=R&&LAND&&LAND.c;if(c){const g={y:0,n:[0,1,0],surf:''};groundInto(c.eye[0],c.eye[2],g);o.at=[Math.round(c.eye[0]),Math.round(g.y),Math.round(c.eye[2])];o.surf=g.surf;}}catch(e){o.err=String(e);}return o;};
+/* =====================================================================================
+   LOOK PASS 4: A CLOSE TREE'S OWN LEAVES (Dec 19, 2026).
+   A tree's crown is cards: flat fans with leaves painted on them (59_trees). From a distance that is the right
+   answer. Close to, a card's straight edge and flat face show. Thariea's mountain swaps its painted sprays for real
+   ones near the eye; this does the same thing by adding, not swapping:
+   - as each full tree is built, where every crown card stands is noted (its foot, its direction, width, height, roll)
+   - from those notes one more mesh is made for each of the five trees: real leaves, each a small folded blade, set
+     along every card's outer half and tip and a little off its plane to either side, so the card gains an edge that
+     is not straight and a depth it did not have; and a twig up the middle of each card. The pines get needle fans
+     in place of leaves
+   - a tree within reach of the eye (16 m on Medium, 22 on High, 30 on Ultra; none on Mobile or Low) is drawn with
+     that mesh over its cards, in the tree's own colour, swaying as the tree sways. It fades in by a dither, not a pop
+   The leaves are material 48.3: the vertex shader moves them as it moves the crown (46 to 48.5), the fragment shader
+   shades them as plants (39). They cast no shadow of their own: the cards under them already do.
+   ===================================================================================== */
+const RCTW={tufts:[],forms:null,n:0,tris:0,active:false};
+function rcTwigForms(){
+  const co=Math.cos,si=Math.sin,out=[];
+  for(let v=0;v<5;v++){
+    const TF=RCTW.tufts[v]||[],rng=mulberry(0x7e11a+v*977),r=(a,b)=>a+(b-a)*rng(),pine=v>=3;
+    const p=[],n=[],c=[],uv=[],m=[],idx=[];
+    const V=(P,N,col,k,mat)=>{const i=p.length/3,l=Math.hypot(N[0],N[1],N[2])||1;p.push(P[0],P[1],P[2]);n.push(N[0]/l,N[1]/l,N[2]/l);c.push(col[0]*k,col[1]*k,col[2]*k,0);uv.push(0,0);m.push(mat);return i;};
+    let area=0;for(const t of TF)area+=t[5]*t[6];
+    /* (about 2,300 leaves a tree, or 620 needle fans, shared out by each card's size) */
+    const dens=Math.min(pine?3.2:9,(pine?620:2300)/Math.max(1,area));
+    for(const t of TF){
+      const P0=[t[0],t[1],t[2]],a=t[3],e=t[4],w=t[5],h=t[6],roll=t[8];
+      const D=[co(a)*co(e),si(e),si(a)*co(e)],U=[-co(a)*si(e),co(e),-si(a)*si(e)],S=[co(a+PI/2),0,si(a+PI/2)];
+      const T=[S[0]*co(roll)+U[0]*si(roll),S[1]*co(roll)+U[1]*si(roll),S[2]*co(roll)+U[2]*si(roll)];
+      const Nn=[D[1]*T[2]-D[2]*T[1],D[2]*T[0]-D[0]*T[2],D[0]*T[1]-D[1]*T[0]];
+      const at=(f,s,o)=>[P0[0]+D[0]*h*(f-.038)+T[0]*s*w*.5+Nn[0]*o,P0[1]+D[1]*h*(f-.038)+T[1]*s*w*.5+Nn[1]*o,P0[2]+D[2]*h*(f-.038)+T[2]*s*w*.5+Nn[2]*o];
+      /* the twig up the card's middle: three sides, bark */
+      if(h>.7){let prev=null;for(let j=0;j<3;j++){const f=.02+.34*j,C=at(f,r(-.04,.04),0),rad=.016-.0055*j,row=[];
+          for(let q=0;q<3;q++){const an=q*2.094,nx=T[0]*co(an)+Nn[0]*si(an),ny=T[1]*co(an)+Nn[1]*si(an),nz=T[2]*co(an)+Nn[2]*si(an);row.push(V([C[0]+nx*rad,C[1]+ny*rad,C[2]+nz*rad],[nx,ny,nz],[1,1,1],1,46));}
+          if(prev)for(let q=0;q<3;q++){const q1=(q+1)%3;idx.push(prev[q],prev[q1],row[q1],prev[q],row[q1],row[q]);}prev=row;}}
+      const count=Math.max(3,Math.round(w*h*dens)),thick=Math.min(w,h)*.16;
+      for(let j=0;j<count;j++){
+        /* toward the card's tip and its edges, and off its plane */
+        const f=.22+.8*Math.sqrt(rng()),sm=Math.pow(Math.sin(PI*Math.min(1,.1+.78*f)),.7),sg=rng()<.5?-1:1,s=sg*(1-rng()*rng())*sm*1.04,o=(rng()-.5)*2*thick;
+        const Q=at(f,s,o),cn=[Q[0]*.4,(Q[1]-4.5)*.46+.48,Q[2]*.4],cl=Math.hypot(cn[0],cn[1],cn[2])||1;cn[0]/=cl;cn[1]/=cl;cn[2]/=cl;
+        let L=[D[0]*.5+T[0]*s*.7+Nn[0]*(o>0?.45:-.45)+r(-.45,.45),D[1]*.5+T[1]*s*.7+Nn[1]*(o>0?.45:-.45)-.38+r(-.3,.3),D[2]*.5+T[2]*s*.7+Nn[2]*(o>0?.45:-.45)+r(-.45,.45)];
+        const ll=Math.hypot(L[0],L[1],L[2])||1;L=[L[0]/ll,L[1]/ll,L[2]/ll];
+        let Sd=[L[1]*cn[2]-L[2]*cn[1],L[2]*cn[0]-L[0]*cn[2],L[0]*cn[1]-L[1]*cn[0]];const sl=Math.hypot(Sd[0],Sd[1],Sd[2])||1;Sd=[Sd[0]/sl,Sd[1]/sl,Sd[2]/sl];
+        const fn=[Sd[1]*L[2]-Sd[2]*L[1],Sd[2]*L[0]-Sd[0]*L[2],Sd[0]*L[1]-Sd[1]*L[0]],k=r(.95,1.75),col=[k*(.9+.2*f),k,k*(1.05-.2*f)];
+        const N0=[fn[0]*.55+cn[0],fn[1]*.55+cn[1],fn[2]*.55+cn[2]];
+        if(pine){
+          /* a fan of five needles off one point */
+          const len=r(.11,.19);const b0=V(Q,N0,col,.55,48.3);
+          for(let q=0;q<5;q++){const an=(q-2)*.42+r(-.1,.1),dx=L[0]*co(an)+Sd[0]*si(an),dy=L[1]*co(an)+Sd[1]*si(an)-.12,dz=L[2]*co(an)+Sd[2]*si(an),wd=.012;
+            const ex=[-dz,0,dx],el=Math.hypot(ex[0],ex[2])||1,E=[Q[0]+dx*len,Q[1]+dy*len,Q[2]+dz*len];
+            idx.push(b0,V([E[0]-ex[0]/el*wd,E[1],E[2]-ex[2]/el*wd],N0,col,1.05,48.3),V([E[0]+ex[0]/el*wd,E[1]+wd,E[2]+ex[2]/el*wd],N0,col,1.2,48.3));}
+        }else{
+          /* a leaf: its stalk end, its two shoulders (lifted a little: it is folded along its midrib), its tip */
+          const len=r(.12,.19),wd=len*r(.26,.34),M=[Q[0]+L[0]*len*.45,Q[1]+L[1]*len*.45,Q[2]+L[2]*len*.45];
+          const i0=V(Q,N0,col,.62,48.3),i1=V([M[0]-Sd[0]*wd+fn[0]*wd*.3,M[1]-Sd[1]*wd+fn[1]*wd*.3,M[2]-Sd[2]*wd+fn[2]*wd*.3],[N0[0]-Sd[0]*.5,N0[1]-Sd[1]*.5,N0[2]-Sd[2]*.5],col,1,48.3),
+            i2=V([M[0]+Sd[0]*wd+fn[0]*wd*.3,M[1]+Sd[1]*wd+fn[1]*wd*.3,M[2]+Sd[2]*wd+fn[2]*wd*.3],[N0[0]+Sd[0]*.5,N0[1]+Sd[1]*.5,N0[2]+Sd[2]*.5],col,1.08,48.3),
+            i3=V([Q[0]+L[0]*len,Q[1]+L[1]*len-len*.12,Q[2]+L[2]*len],N0,col,1.2,48.3);
+          idx.push(i0,i1,i2,i1,i3,i2);}}}
+    const mesh=makeMesh({pos:new Float32Array(p),nrm:new Float32Array(n),col:new Float32Array(c),mat:new Float32Array(m),uv:new Float32Array(uv),idx:new Uint32Array(idx)});
+    out.push({mesh,n:0,tris:idx.length/3,limit:40,data:new Float32Array(12*40),cards:TF.length});}
+  return out;}
+function rcTwigPrepare(cam){
+  const A=RCTW;A.n=0;A.tris=0;A.active=false;
+  const lvl=GFX.level,R=lvl==='medium'?16:lvl==='high'?22:lvl==='ultra'?30:0;
+  if(!R||!cam||!WORLD.ready||DEVW.off.trees||!TREES.shapes)return;
+  const P=A.forms||(A.forms=rcTwigForms()),e=cam.eye,CL=chunkList();for(const b of P)b.n=0;
+  for(let i=0;i<CL.length;i++){const c=CL[i],T=c.st&&c.st.trees;if(!T||!T.length)continue;
+    const bx=bx0(c.x0,e[0]),bz=bx0(c.z0,e[2]);if(bx*bx+bz*bz>(R+6)*(R+6))continue;
+    for(let o=0;o<T.length;o+=12){const v=T[o+7]|0;if(v>4)continue;const dx=T[o]-e[0],dz=T[o+2]-e[2],d=Math.sqrt(dx*dx+dz*dz);if(d>R)continue;
+      const f=1-sst(.66,1,d/R),b=P[v];if(f<.03||b.n>=b.limit)continue;const k=b.n++*12,Q=b.data;
+      Q[k]=T[o]-RO[0];Q[k+1]=T[o+1]-RO[1];Q[k+2]=T[o+2]-RO[2];for(let q=3;q<11;q++)Q[k+q]=T[o+q];Q[k+11]=f>=1?0:-f;}}
+  for(const b of P){if(!b.n)continue;
+    if(!b.mesh.inst)setInst(b.mesh,b.data.subarray(0,b.n*12));
+    else{gl.bindBuffer(gl.ARRAY_BUFFER,b.mesh.inst);gl.bufferData(gl.ARRAY_BUFFER,b.data,gl.STREAM_DRAW,0,b.n*12);b.mesh.ni=b.n;}
+    A.n+=b.n;A.tris+=b.n*b.tris;}
+  A.active=A.n>0;}
+function rcTwigDraw(u){
+  const A=RCTW;if(!A.active)return 0;
+  gl.uniform1f(u.uInst,1);for(const b of A.forms)if(b.n)drawMeshI(b.mesh);gl.uniform1f(u.uInst,0);return A.tris;}
+window.__rcTwig=()=>({n:RCTW.n,tris:RCTW.tris,forms:RCTW.forms?RCTW.forms.map(b=>b.cards+' cards, '+b.tris+' tris, '+b.n+' drawn'):null});

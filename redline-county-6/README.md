@@ -2,9 +2,9 @@
 
 One map: the town, the high country round it, the salt flats, the white sand dunes, the pass and the Great Dune's summit. Drive it in the Rock & Mud or the stock SUV, or fly the bush plane.
 
-This folder holds the game as Christopher shared it on Dec 19, 2026, and three look passes on top of it: the dunes, the salt flats, then the Great Dune's snow and rock.
+This folder holds the game as Christopher shared it on Dec 19, 2026, and four look passes on top of it: the dunes, the salt flats, the Great Dune's snow and rock, then the high country's trees.
 
-![Look 3, before and after](docs/pictures/look-3-before-and-after.jpg)
+![Look 4, before and after](docs/pictures/look-4-before-and-after.jpg)
 
 ## Play it
 
@@ -12,7 +12,7 @@ Open one of these in Chrome or Edge. Each is one file and needs no internet.
 
 | File | What it is |
 |---|---|
-| `build/Redline-County-6-The-Great-Dune-Look-3.html` | The game with look passes 1, 2 and 3 (23.8 MB). Its corner label ends "Look 3". |
+| `build/Redline-County-6-The-Great-Dune-Look-4.html` | The game with look passes 1 to 4 (23.8 MB). Its corner label ends "Look 4". |
 | `original/Redline-County-6-The-Great-Dune.html` | The game exactly as shared (23.7 MB). |
 
 ## Look pass 1: the dunes (Dec 19, 2026)
@@ -87,6 +87,25 @@ The phone setting draws no fine ground detail, so on Mobile and Low the snow has
 
 Seen while testing, and there before these passes: below the summit a dark band crosses the sky near the horizon.
 
+![Look 3, before and after](docs/pictures/look-3-before-and-after.jpg)
+
+## Look pass 4: the high country's trees (Dec 19, 2026)
+
+- **Bark with relief.** The bark was a picture of furrows on a smooth pole. The same furrows and plates now tip the surface, so a ridge has a lit side and a shaded one. Within 30 m of the eye, on every setting.
+- **Real leaves close up.** A tree's crown is flat cards with leaves painted on them, which is right from a distance. A tree near the truck now also carries about 2,300 real leaves and a twig up each card, set along the cards' outer halves and a little off their planes, so the crown gains ragged edges and depth. Pines get needle fans. The leaves take the tree's own colour, sway as it sways, and fade in without a pop.
+- **How near.** 16 m on Medium, 22 m on High, 30 m on Ultra. Not on Mobile or Low.
+
+The cards are still there underneath; the leaves are added, not swapped in. They cast no shadow of their own.
+
+### Checked
+
+| Where | Result |
+|---|---|
+| Trailhead, High | 2 trees with real leaves, about 12,000 triangles; about 730,000 drawn in all |
+| Trailhead, Medium | 1 tree with real leaves |
+| Trailhead, Mobile | None, as intended; bark relief on |
+| Dunes, High | Unchanged from Look 3 |
+
 Not yet tested on Christopher's laptop or Pixel 7a.
 
 ## How the look passes are kept
@@ -95,8 +114,8 @@ The game is one file, and that file is its source. So the passes are kept as one
 
 | File | What it holds |
 |---|---|
-| `look/changes.py` | Each change: the exact text in the original and what replaces it. The sand's, the salt's and the snow's shading, the plants' wind, the hooks that draw them, the corner label. |
-| `look/life.js` | The new code that grows things on the sand and at the salt's edge, and lays rock on the Great Dune: the shapes, the rules for where each grows, and the drawing. |
+| `look/changes.py` | Each change: the exact text in the original and what replaces it. The sand's, the salt's and the snow's shading, the bark's relief, the plants' wind, the hooks that draw them, the corner label. |
+| `look/life.js` | The new code that grows things on the sand and at the salt's edge, and lays rock on the Great Dune, and the code that gives a close tree its own leaves: the shapes, the rules for where each grows, and the drawing. |
 | `look/build.py` | Applies the changes to the original and writes the file in `build/`. |
 
 ```
@@ -104,13 +123,14 @@ python3 look/build.py
 python3 look/build.py --check
 ```
 
-The first writes the build. The second builds in memory and compares with the file in `build/`; on Dec 19, 2026 they were the same, byte for byte. The Look 1 and Look 2 files are in this branch's history (commits `e02471c` and `31c748b`). Every change must be found exactly once in the original, or the build stops and says which one.
+The first writes the build. The second builds in memory and compares with the file in `build/`; on Dec 19, 2026 they were the same, byte for byte. The Look 1, 2 and 3 files are in this branch's history (commits `e02471c`, `31c748b` and `50690f9`). Every change must be found exactly once in the original, or the build stops and says which one.
 
-In the game, `window.__rcLife()` in the browser's console gives the count of each plant in view.
+In the game, `window.__rcLife()` in the browser's console gives the count of each plant in view, and `window.__rcTwig()` the close trees.
 
 ## What comes next
 
-1. The high country's trees: rougher bark, real branches near the truck.
+1. A frame-rate test of all four passes on Christopher's laptop and Pixel 7a. None has been run yet.
 2. Making the larger things solid, so bigger rock could stand on the Dune.
+3. The town.
 
 ![The four places before](docs/pictures/four-places-before.jpg)

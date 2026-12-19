@@ -5230,7 +5230,7 @@ void main(){
   float dist=length(vP-uCam);vec3 dPx=dFdx(vP),dPy=dFdy(vP);gFP=max(length(dPx),length(dPy));vec2 fwP=abs(dPx.xz)+abs(dPy.xz);
   /* a car out in the world measures its mud up itself; see-through things drop pixels (TAA averages them over the
      frames: the rain carries its opacity as a negative glow); trees thin out right in front of the camera */
-  int m=int(vMat+.5);float h=uMudLocal>.5?vL.y+uMudOff:vP.y-uGround;bool dirty=false,ground=false;vec3 Pw=vP+uOrg;vec3 mlq1=dPx,mlq2=dPy;vec3 mlPatX=dFdx(vL),mlPatY=dFdy(vL);vec2 mlt1=dFdx(vUV),mlt2=dFdy(vUV);mlDx=dPx.xz;mlDy=dPy.xz;
+  int m=int(vMat+.5);/* (look pass 4: a close tree's real leaves, 48.3, are shaded as the verges' plants are) */if(vMat>48.2&&vMat<48.45)m=39;float h=uMudLocal>.5?vL.y+uMudOff:vP.y-uGround;bool dirty=false,ground=false;vec3 Pw=vP+uOrg;vec3 mlq1=dPx,mlq2=dPy;vec3 mlPatX=dFdx(vL),mlPatY=dFdy(vL);vec2 mlt1=dFdx(vUV),mlt2=dFdy(vUV);mlDx=dPx.xz;mlDy=dPy.xz;
 #ifndef PROBE
   /* (Mud Lab) inside the world: the patch drawn only there; the chunks' ground not drawn under the patch */
   vec2 mlUV=(vP.xz-uMLo.xy)*uMLo.z,mlW=fract((vP.xz-uMLo.xy)*uMLw.z);vec2 rcT=abs(mlUV-.5)/uMLo.z;float rcTd=rcT.x>240.&&rcT.y>240.?240.+length(rcT-240.):max(rcT.x,rcT.y);
@@ -5865,6 +5865,18 @@ void main(){
       if(dist<38.){l=vn(q*vec2(26.,5.)+g*2.6);j=vn3(vL*74.);}
 #endif
       float b=smoothstep(.17,.74,g*.52+r*.25+l*.23);
+#ifndef PROBE
+      /* (look pass 4) THE BARK'S FURROWS, AS RELIEF. The bark was a picture of furrows on a smooth pole: dark and
+         pale, lit all alike. The same two patterns that colour it (the deep furrows up the trunk, the fine plates
+         between) now tip the surface too, so a ridge has a lit side and a shaded one and the sun rakes it. Their
+         slopes are worked out, not measured across pixels: round the trunk (by its own radius here) and up it.
+         Within 30 m, fading out with distance */
+      if(dist<30.){vec3 gd=vnd(q*vec2(9.,2.1)+r*1.6),ld=vnd(q*vec2(26.,5.)+g*2.6);
+        float rad0=max(length(vL.xz),.03),kf=sat(1.-dist/30.);
+        vec3 Ta=normalize(cross(N,vec3(0.,1.,0.))+vec3(1e-4,0.,0.)),Ty=cross(Ta,N);
+        vec2 dh=(gd.yz*vec2(9.,2.1)*.52+ld.yz*vec2(26.,5.)*.23)*vec2(1.35/rad0,1.);
+        N=normalize(N-(Ta*dh.x+Ty*dh.y)*.011*kf);}
+#endif
       alb=mix(vec3(.028,.018,.011),vec3(.164,.118,.081),b*b)*(.72+j*.55);
       alb=mix(alb,vec3(.129,.139,.066),smoothstep(.72,.99,r*.43+.57*g)*sat(1.4-vL.y));
       ao=.58+.42*sat(vL.y*.84);spec=.03;ground=false;}
@@ -14637,6 +14649,86 @@ function rcLifeDraw(u,shadow,k){
   gl.uniform1f(u.uInst,0);return t;}
 window.__rcLife=()=>{const A=RCLIFE,o={n:A.n,tris:A.tris,ms:+A.ms.toFixed(2),plots:A.plots.size,made:A.made,by:{}};if(A.forms)for(const b of A.forms)o.by[b.name]=b.n+'x'+b.tris;
   try{const c=R&&LAND&&LAND.c;if(c){const g={y:0,n:[0,1,0],surf:''};groundInto(c.eye[0],c.eye[2],g);o.at=[Math.round(c.eye[0]),Math.round(g.y),Math.round(c.eye[2])];o.surf=g.surf;}}catch(e){o.err=String(e);}return o;};
+/* =====================================================================================
+   LOOK PASS 4: A CLOSE TREE'S OWN LEAVES (Dec 19, 2026).
+   A tree's crown is cards: flat fans with leaves painted on them (59_trees). From a distance that is the right
+   answer. Close to, a card's straight edge and flat face show. Thariea's mountain swaps its painted sprays for real
+   ones near the eye; this does the same thing by adding, not swapping:
+   - as each full tree is built, where every crown card stands is noted (its foot, its direction, width, height, roll)
+   - from those notes one more mesh is made for each of the five trees: real leaves, each a small folded blade, set
+     along every card's outer half and tip and a little off its plane to either side, so the card gains an edge that
+     is not straight and a depth it did not have; and a twig up the middle of each card. The pines get needle fans
+     in place of leaves
+   - a tree within reach of the eye (16 m on Medium, 22 on High, 30 on Ultra; none on Mobile or Low) is drawn with
+     that mesh over its cards, in the tree's own colour, swaying as the tree sways. It fades in by a dither, not a pop
+   The leaves are material 48.3: the vertex shader moves them as it moves the crown (46 to 48.5), the fragment shader
+   shades them as plants (39). They cast no shadow of their own: the cards under them already do.
+   ===================================================================================== */
+const RCTW={tufts:[],forms:null,n:0,tris:0,active:false};
+function rcTwigForms(){
+  const co=Math.cos,si=Math.sin,out=[];
+  for(let v=0;v<5;v++){
+    const TF=RCTW.tufts[v]||[],rng=mulberry(0x7e11a+v*977),r=(a,b)=>a+(b-a)*rng(),pine=v>=3;
+    const p=[],n=[],c=[],uv=[],m=[],idx=[];
+    const V=(P,N,col,k,mat)=>{const i=p.length/3,l=Math.hypot(N[0],N[1],N[2])||1;p.push(P[0],P[1],P[2]);n.push(N[0]/l,N[1]/l,N[2]/l);c.push(col[0]*k,col[1]*k,col[2]*k,0);uv.push(0,0);m.push(mat);return i;};
+    let area=0;for(const t of TF)area+=t[5]*t[6];
+    /* (about 2,300 leaves a tree, or 620 needle fans, shared out by each card's size) */
+    const dens=Math.min(pine?3.2:9,(pine?620:2300)/Math.max(1,area));
+    for(const t of TF){
+      const P0=[t[0],t[1],t[2]],a=t[3],e=t[4],w=t[5],h=t[6],roll=t[8];
+      const D=[co(a)*co(e),si(e),si(a)*co(e)],U=[-co(a)*si(e),co(e),-si(a)*si(e)],S=[co(a+PI/2),0,si(a+PI/2)];
+      const T=[S[0]*co(roll)+U[0]*si(roll),S[1]*co(roll)+U[1]*si(roll),S[2]*co(roll)+U[2]*si(roll)];
+      const Nn=[D[1]*T[2]-D[2]*T[1],D[2]*T[0]-D[0]*T[2],D[0]*T[1]-D[1]*T[0]];
+      const at=(f,s,o)=>[P0[0]+D[0]*h*(f-.038)+T[0]*s*w*.5+Nn[0]*o,P0[1]+D[1]*h*(f-.038)+T[1]*s*w*.5+Nn[1]*o,P0[2]+D[2]*h*(f-.038)+T[2]*s*w*.5+Nn[2]*o];
+      /* the twig up the card's middle: three sides, bark */
+      if(h>.7){let prev=null;for(let j=0;j<3;j++){const f=.02+.34*j,C=at(f,r(-.04,.04),0),rad=.016-.0055*j,row=[];
+          for(let q=0;q<3;q++){const an=q*2.094,nx=T[0]*co(an)+Nn[0]*si(an),ny=T[1]*co(an)+Nn[1]*si(an),nz=T[2]*co(an)+Nn[2]*si(an);row.push(V([C[0]+nx*rad,C[1]+ny*rad,C[2]+nz*rad],[nx,ny,nz],[1,1,1],1,46));}
+          if(prev)for(let q=0;q<3;q++){const q1=(q+1)%3;idx.push(prev[q],prev[q1],row[q1],prev[q],row[q1],row[q]);}prev=row;}}
+      const count=Math.max(3,Math.round(w*h*dens)),thick=Math.min(w,h)*.16;
+      for(let j=0;j<count;j++){
+        /* toward the card's tip and its edges, and off its plane */
+        const f=.22+.8*Math.sqrt(rng()),sm=Math.pow(Math.sin(PI*Math.min(1,.1+.78*f)),.7),sg=rng()<.5?-1:1,s=sg*(1-rng()*rng())*sm*1.04,o=(rng()-.5)*2*thick;
+        const Q=at(f,s,o),cn=[Q[0]*.4,(Q[1]-4.5)*.46+.48,Q[2]*.4],cl=Math.hypot(cn[0],cn[1],cn[2])||1;cn[0]/=cl;cn[1]/=cl;cn[2]/=cl;
+        let L=[D[0]*.5+T[0]*s*.7+Nn[0]*(o>0?.45:-.45)+r(-.45,.45),D[1]*.5+T[1]*s*.7+Nn[1]*(o>0?.45:-.45)-.38+r(-.3,.3),D[2]*.5+T[2]*s*.7+Nn[2]*(o>0?.45:-.45)+r(-.45,.45)];
+        const ll=Math.hypot(L[0],L[1],L[2])||1;L=[L[0]/ll,L[1]/ll,L[2]/ll];
+        let Sd=[L[1]*cn[2]-L[2]*cn[1],L[2]*cn[0]-L[0]*cn[2],L[0]*cn[1]-L[1]*cn[0]];const sl=Math.hypot(Sd[0],Sd[1],Sd[2])||1;Sd=[Sd[0]/sl,Sd[1]/sl,Sd[2]/sl];
+        const fn=[Sd[1]*L[2]-Sd[2]*L[1],Sd[2]*L[0]-Sd[0]*L[2],Sd[0]*L[1]-Sd[1]*L[0]],k=r(.95,1.75),col=[k*(.9+.2*f),k,k*(1.05-.2*f)];
+        const N0=[fn[0]*.55+cn[0],fn[1]*.55+cn[1],fn[2]*.55+cn[2]];
+        if(pine){
+          /* a fan of five needles off one point */
+          const len=r(.11,.19);const b0=V(Q,N0,col,.55,48.3);
+          for(let q=0;q<5;q++){const an=(q-2)*.42+r(-.1,.1),dx=L[0]*co(an)+Sd[0]*si(an),dy=L[1]*co(an)+Sd[1]*si(an)-.12,dz=L[2]*co(an)+Sd[2]*si(an),wd=.012;
+            const ex=[-dz,0,dx],el=Math.hypot(ex[0],ex[2])||1,E=[Q[0]+dx*len,Q[1]+dy*len,Q[2]+dz*len];
+            idx.push(b0,V([E[0]-ex[0]/el*wd,E[1],E[2]-ex[2]/el*wd],N0,col,1.05,48.3),V([E[0]+ex[0]/el*wd,E[1]+wd,E[2]+ex[2]/el*wd],N0,col,1.2,48.3));}
+        }else{
+          /* a leaf: its stalk end, its two shoulders (lifted a little: it is folded along its midrib), its tip */
+          const len=r(.12,.19),wd=len*r(.26,.34),M=[Q[0]+L[0]*len*.45,Q[1]+L[1]*len*.45,Q[2]+L[2]*len*.45];
+          const i0=V(Q,N0,col,.62,48.3),i1=V([M[0]-Sd[0]*wd+fn[0]*wd*.3,M[1]-Sd[1]*wd+fn[1]*wd*.3,M[2]-Sd[2]*wd+fn[2]*wd*.3],[N0[0]-Sd[0]*.5,N0[1]-Sd[1]*.5,N0[2]-Sd[2]*.5],col,1,48.3),
+            i2=V([M[0]+Sd[0]*wd+fn[0]*wd*.3,M[1]+Sd[1]*wd+fn[1]*wd*.3,M[2]+Sd[2]*wd+fn[2]*wd*.3],[N0[0]+Sd[0]*.5,N0[1]+Sd[1]*.5,N0[2]+Sd[2]*.5],col,1.08,48.3),
+            i3=V([Q[0]+L[0]*len,Q[1]+L[1]*len-len*.12,Q[2]+L[2]*len],N0,col,1.2,48.3);
+          idx.push(i0,i1,i2,i1,i3,i2);}}}
+    const mesh=makeMesh({pos:new Float32Array(p),nrm:new Float32Array(n),col:new Float32Array(c),mat:new Float32Array(m),uv:new Float32Array(uv),idx:new Uint32Array(idx)});
+    out.push({mesh,n:0,tris:idx.length/3,limit:40,data:new Float32Array(12*40),cards:TF.length});}
+  return out;}
+function rcTwigPrepare(cam){
+  const A=RCTW;A.n=0;A.tris=0;A.active=false;
+  const lvl=GFX.level,R=lvl==='medium'?16:lvl==='high'?22:lvl==='ultra'?30:0;
+  if(!R||!cam||!WORLD.ready||DEVW.off.trees||!TREES.shapes)return;
+  const P=A.forms||(A.forms=rcTwigForms()),e=cam.eye,CL=chunkList();for(const b of P)b.n=0;
+  for(let i=0;i<CL.length;i++){const c=CL[i],T=c.st&&c.st.trees;if(!T||!T.length)continue;
+    const bx=bx0(c.x0,e[0]),bz=bx0(c.z0,e[2]);if(bx*bx+bz*bz>(R+6)*(R+6))continue;
+    for(let o=0;o<T.length;o+=12){const v=T[o+7]|0;if(v>4)continue;const dx=T[o]-e[0],dz=T[o+2]-e[2],d=Math.sqrt(dx*dx+dz*dz);if(d>R)continue;
+      const f=1-sst(.66,1,d/R),b=P[v];if(f<.03||b.n>=b.limit)continue;const k=b.n++*12,Q=b.data;
+      Q[k]=T[o]-RO[0];Q[k+1]=T[o+1]-RO[1];Q[k+2]=T[o+2]-RO[2];for(let q=3;q<11;q++)Q[k+q]=T[o+q];Q[k+11]=f>=1?0:-f;}}
+  for(const b of P){if(!b.n)continue;
+    if(!b.mesh.inst)setInst(b.mesh,b.data.subarray(0,b.n*12));
+    else{gl.bindBuffer(gl.ARRAY_BUFFER,b.mesh.inst);gl.bufferData(gl.ARRAY_BUFFER,b.data,gl.STREAM_DRAW,0,b.n*12);b.mesh.ni=b.n;}
+    A.n+=b.n;A.tris+=b.n*b.tris;}
+  A.active=A.n>0;}
+function rcTwigDraw(u){
+  const A=RCTW;if(!A.active)return 0;
+  gl.uniform1f(u.uInst,1);for(const b of A.forms)if(b.n)drawMeshI(b.mesh);gl.uniform1f(u.uInst,0);return A.tris;}
+window.__rcTwig=()=>({n:RCTW.n,tris:RCTW.tris,forms:RCTW.forms?RCTW.forms.map(b=>b.cards+' cards, '+b.tris+' tris, '+b.n+' drawn'):null});
 function mlVergePrepare(cam){
   const s=MLS,A=MLVERGE;A.tris=0;A.active=false;
   if(!s.ready||!cam||DEVW.off.trees)return;
@@ -14733,7 +14825,7 @@ function drawWorld(cam,maxD,probe){
   for(let i=0;i<vis.length;i++){const c=vis[i],g=c.vg;atM(u,c.x0,0,c.z0);drawMesh(g.m);tris+=g.m.tris;if(g.w){if(!probe)gl.disable(gl.CULL_FACE);drawMesh(g.w);tris+=g.w.tris;if(!probe)gl.enable(gl.CULL_FACE);}}
   if(!probe)tris+=mlPatchDraw(u);
   if(!probe)gl.disable(gl.CULL_FACE);
-  if(!probe){tris+=mlVergeDraw(u,false);tris+=rcLifeDraw(u,false,0);tris+=hcWaterDraw(u);}
+  if(!probe){tris+=mlVergeDraw(u,false);tris+=rcLifeDraw(u,false,0);tris+=rcTwigDraw(u);tris+=hcWaterDraw(u);}
   /* far tiles: pushed down a little where the chunks are, so the chunks always win */
   if(W.farR>0&&!probe&&!DEVW.off.far&&(!maxD||maxD>W.near)){if(u.uFarDrop)gl.uniform4f(u.uFarDrop,1,W.near-90,W.near+30,14);
     const FL=farList();for(let i=0;i<FL.length;i++){const t=FL[i];if(!t.m)continue;if(boxDist(e,t.mn,t.mx)>W.farR||!boxVisible(F,t.mn,t.mx))continue;atM(u,t.x0,0,t.z0);drawMesh(t.m);tris+=t.m.tris;if(t.marks){drawMesh(t.marks);tris+=t.marks.tris;}}
@@ -14843,7 +14935,7 @@ function canopyTexture(){
 /* how near a tree is drawn in full (beyond, its single lump): by graphics tier (55_gfx) */
 let TREE_NEAR=95;
 function treeShapes(){
-  const out=[],R=Ranch.rng(11),mk=fn=>{const B=new Ranch.MeshBuilderI();B.U=[];fn(B);
+  const out=[],R=Ranch.rng(11),mk=(fn,rec)=>{const B=new Ranch.MeshBuilderI();B.U=[];if(rec)B.TF=rec;fn(B);
     for(let i=0;i<B.nv;i++)if(B.M[i]===RMAT.WOOD)B.C[i*4+3]=2;
     const m=makeMesh({pos:new Float32Array(B.P),nrm:new Float32Array(B.N),col:new Float32Array(B.C),mat:new Float32Array(B.M),uv:B.U.length?new Float32Array(B.U):null,idx:new Uint32Array(B.idx)});m.tris=B.idx.length/3;return m;};
   const leaf=(B,k)=>{B.m=[20,k,0,0];const v=235+R()*40;B.c=[v,v*(.96+R()*.08),v*(.94+R()*.1),255];};
@@ -14852,7 +14944,7 @@ function treeShapes(){
   const unit=a=>{let l=Math.hypot(...a)||1;return a.map(x=>x/l);},add=(a,b)=>a.map((x,i)=>x+b[i]),
     mul=(a,k)=>a.map(x=>x*k),rad=(a,h,r)=>[Math.cos(a)*r,h,Math.sin(a)*r];
   const long=(p,q,t)=>p.map((x,i)=>lerp(x,q[i],t));
-  function tuft(B,p,a,e,w,h,t,r,k=1){
+  function tuft(B,p,a,e,w,h,t,r,k=1){if(B.TF)B.TF.push([p[0],p[1],p[2],a,e,w,h,t,r]);
     const D=rad(a,Math.sin(e),Math.cos(e)),U=rad(a,Math.cos(e),-Math.sin(e)),S=rad(a+PI/2,0,1),
       T=add(mul(S,Math.cos(r)),mul(U,Math.sin(r))),x=t%2*.5,y=t>=2?.5:0,flip=k<0?-1:1;
     const v=(s,f)=>{
@@ -14967,7 +15059,7 @@ function treeShapes(){
         }
         for(let j=0;j<(thin?3:7);j++)tuft(B,off(H-1.73),j*2.4,loose(.66,1.39),thin?2.76:2.12,loose(1.45,2.1),thin?2:0,loose(-.43,.63),loose(.91,1.24));
       }
-    });
+    },l===0?(RCTW.tufts[v]=[]):null);
   }
   for(let v=0;v<5;v++)out.push([grove(v,0),grove(v,1),grove(v,2)]);
   /* two palms (the town's, City Limits'): a leaning ringed trunk and a crown of drooping fronds; far, a stick and a tuft */
@@ -15164,7 +15256,7 @@ function budgetApply(){if(!R||!budgetOn())return;const Q=R.Q;Q.probeEvery=Math.m
 let QMAX0=0;
 /* the renderer's hook for the land */
 const LAND={c:null,dt:1/60,tris:0,skip0:false,
-  prepare(R,S){mlVergePrepare(this.c);rcLifePrepare(this.c);if(!LOOK.shadows||DEVW.off.shadows)R.U.uCSMOn=0;},
+  prepare(R,S){mlVergePrepare(this.c);rcLifePrepare(this.c);rcTwigPrepare(this.c);if(!LOOK.shadows||DEVW.off.shadows)R.U.uCSMOn=0;},
   /* the sun's cascades and the headlights' map: the buildings, poles and trees inside the map's frustum (the ground
      itself casts nothing, as before: the county's hills are gentle and the town is flat) */
   shadow(R,Pd,VP,kind,k){if(!this.c)return;const G=R.G;useLit(P_DEPTH);const u=CUR.u;G.uni(P_DEPTH,'uVP',VP);G.uni(P_DEPTH,'uM',M4_ID);G.uni(P_DEPTH,'uInst',0);G.uni(P_DEPTH,'uTime',APP.t);
@@ -23089,7 +23181,7 @@ window.__mlt={MLT,MLT2,ML_PLAY};
    stay out of the menus. The build's name in the corner, so you can tell which one you opened. On the phone's
    driving screen: no N2O, O/D OFF, REAR or HORN buttons (his rule: every button has to earn its place).
    ===================================================================================== */
-const ML_BUILD='Redline County · One Map 6 · The Great Dune · Look 3';
+const ML_BUILD='Redline County · One Map 6 · The Great Dune · Look 4';
 /* (Redline County) the places a drive starts: [x, z, heading] (heading 0 east, a quarter turn north) */
 const RC_STARTS=[{id:'town',name:'Downtown',at:()=>[58,95,-PI/2]},{id:'trail',name:'Trailhead',at:()=>[HOME[0],HOME[1],HOME[2]]},
   {id:'salt',name:'Salt flats',at:()=>[-220,-1860,PI/2]},{id:'dunes',name:'Dunes',at:()=>[260,1790,-PI/2]},

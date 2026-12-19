@@ -70,7 +70,7 @@ ch(VSW,"""    /* (look pass 1) what grows on the sand (39.25): the verges' wind,
 """+VSW)
 
 # ---- 4. the build's name in the corner, so the two files can be told apart ------------------------------------
-ch("const ML_BUILD='Redline County · One Map 6 · The Great Dune';","const ML_BUILD='Redline County · One Map 6 · The Great Dune · Look 3';")
+ch("const ML_BUILD='Redline County · One Map 6 · The Great Dune';","const ML_BUILD='Redline County · One Map 6 · The Great Dune · Look 4';")
 
 # =================================================================================================================
 # LOOK PASS 2: THE SALT FLATS
@@ -158,3 +158,37 @@ NEW="""        /* (look pass 3) THE SNOW, AS THE WIND LEAVES IT. It was one smoo
 #endif
         alb=mix(alb,snc,sn*.95);spec=mix(spec,.12,sn);gG=mix(gG,sng,sn);"""
 ch(OLD,NEW)
+
+# =================================================================================================================
+# LOOK PASS 4: THE HIGH COUNTRY'S TREES
+# =================================================================================================================
+# ---- bark that stands up ---------------------------------------------------------------------------------------
+OLD="      float b=smoothstep(.17,.74,g*.52+r*.25+l*.23);"
+ch(OLD,OLD+"""
+#ifndef PROBE
+      /* (look pass 4) THE BARK'S FURROWS, AS RELIEF. The bark was a picture of furrows on a smooth pole: dark and
+         pale, lit all alike. The same two patterns that colour it (the deep furrows up the trunk, the fine plates
+         between) now tip the surface too, so a ridge has a lit side and a shaded one and the sun rakes it. Their
+         slopes are worked out, not measured across pixels: round the trunk (by its own radius here) and up it.
+         Within 30 m, fading out with distance */
+      if(dist<30.){vec3 gd=vnd(q*vec2(9.,2.1)+r*1.6),ld=vnd(q*vec2(26.,5.)+g*2.6);
+        float rad0=max(length(vL.xz),.03),kf=sat(1.-dist/30.);
+        vec3 Ta=normalize(cross(N,vec3(0.,1.,0.))+vec3(1e-4,0.,0.)),Ty=cross(Ta,N);
+        vec2 dh=(gd.yz*vec2(9.,2.1)*.52+ld.yz*vec2(26.,5.)*.23)*vec2(1.35/rad0,1.);
+        N=normalize(N-(Ta*dh.x+Ty*dh.y)*.011*kf);}
+#endif""")
+
+# ---- real leaves count as plants in the shading (48.3 becomes 39), and sway as the tree does -----------------------
+OLD="int m=int(vMat+.5);"
+ch(OLD,OLD+"/* (look pass 4: a close tree's real leaves, 48.3, are shaded as the verges' plants are) */if(vMat>48.2&&vMat<48.45)m=39;")
+
+# ---- each crown card's place is noted as the full tree is built ------------------------------------------------
+ch("mk=fn=>{const B=new Ranch.MeshBuilderI();B.U=[];fn(B);","mk=(fn,rec)=>{const B=new Ranch.MeshBuilderI();B.U=[];if(rec)B.TF=rec;fn(B);")
+ch("  function tuft(B,p,a,e,w,h,t,r,k=1){","  function tuft(B,p,a,e,w,h,t,r,k=1){if(B.TF)B.TF.push([p[0],p[1],p[2],a,e,w,h,t,r]);")
+ch("    });\n  }\n  for(let v=0;v<5;v++)out.push([grove(v,0),grove(v,1),grove(v,2)]);","    },l===0?(RCTW.tufts[v]=[]):null);\n  }\n  for(let v=0;v<5;v++)out.push([grove(v,0),grove(v,1),grove(v,2)]);")
+
+# ---- drawn with the rest -----------------------------------------------------------------------------------------
+import re
+for i,(a,b) in enumerate(CHANGES):
+    if 'rcLifePrepare(this.c);' in b and 'rcTwigPrepare' not in b: CHANGES[i]=(a,b.replace('rcLifePrepare(this.c);','rcLifePrepare(this.c);rcTwigPrepare(this.c);'))
+    if 'tris+=rcLifeDraw(u,false,0);' in b and 'rcTwigDraw' not in b: CHANGES[i]=(a,b.replace('tris+=rcLifeDraw(u,false,0);','tris+=rcLifeDraw(u,false,0);tris+=rcTwigDraw(u);'))

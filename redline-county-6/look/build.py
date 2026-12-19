@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Put the look passes into Redline County 6.
 
-    python3 look/build.py            writes build/Redline-County-6-The-Great-Dune-Look-3.html
+    python3 look/build.py            writes build/Redline-County-6-The-Great-Dune-Look-4.html
     python3 look/build.py --check    builds in memory and compares with the file in build/
     python3 look/build.py --sharp OUT.html
                                        a test copy that holds the picture at full sharpness, for taking
@@ -16,7 +16,7 @@ import hashlib, importlib.util, os, sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
 ORIGINAL = os.path.join(ROOT, 'original', 'Redline-County-6-The-Great-Dune.html')
-OUT = os.path.join(ROOT, 'build', 'Redline-County-6-The-Great-Dune-Look-3.html')
+OUT = os.path.join(ROOT, 'build', 'Redline-County-6-The-Great-Dune-Look-4.html')
 SHARP = [("      this.min = min;\n      this.max = max;\n      this.scale = start;",
           "      this.min = 1;\n      this.max = max;\n      this.scale = 1;")]
 
