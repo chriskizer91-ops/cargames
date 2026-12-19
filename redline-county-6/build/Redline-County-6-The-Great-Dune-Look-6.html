@@ -14469,9 +14469,22 @@ function mlVergePlot(i,j,key){
    round them. They come in fields a few hundred metres apart with clean sand between, on any slope short of a slip
    face, never within 16 m of the Pass or the Leap. Above the snow line they wear snow on top. Low on purpose:
    nothing here is solid, and a boulder the truck drove through would look wrong.
-   Switched off with the trees (Dev: off.trees). window.__rcLife has the counts.
+   LOOK PASS 6, SOLID THINGS. Until now nothing here could be hit. The engine's own solid things (trees, posts,
+   walls) are circles and boxes with a top, kept by 16 m square, and a car's body is pushed out of any it enters
+   (41_ground's wall). The things below that are marked solid join that list, square by square, as their plot is
+   made, and leave it when their plot is let go: so a boulder stops the truck exactly as a tree does, the police see
+   it in their way, and passing one close at speed is a close call like any other.
+   - Solid things are always drawn where they are solid: never thinned by the graphics tier, and in reach from at
+     least 140 m on every tier, so nothing is hit that was not seen coming.
+   - BOULDERS on the Great Dune, among the ledges: half a metre to a metre and a half, never within 45 m of the Pass
+     or the Leap or 90 m of the Summit's own start.
+   - THE TOWN'S PAVEMENTS: a street tree every ten metres or so, and between them hydrants, litter bins, benches and
+     parking meters, all a stride in from the kerb. Found from the ground alone: a spot on concrete with tarmac
+     within three metres on exactly one side is beside a street. Corners are left clear, and so are wide pads (a
+     forecourt, a yard): furniture only where the pavement has a building or other ground behind it.
+   Switched off with the trees (Dev: off.trees), solid things too. window.__rcLife has the counts.
    ===================================================================================== */
-const RCLIFE={plots:new Map(),hol:new Map(),mar:new Map(),forms:null,tris:0,n:0,ms:0,made:0,g:{y:0,n:[0,1,0],surf:''},active:false};
+const RCLIFE={plots:new Map(),hol:new Map(),mar:new Map(),cols:new Map(),base:null,solid:0,forms:null,tris:0,n:0,ms:0,made:0,g:{y:0,n:[0,1,0],surf:''},active:false};
 function rcLifeForms(){
   const rng=mulberry(0x51a7e3),r=(a,b)=>a+(b-a)*rng(),co=Math.cos,si=Math.sin,forms=[];
   function form(name,limit,reach,build){
@@ -14595,6 +14608,49 @@ function rcLifeForms(){
   form('scree',520,75,scree(false));
   form('ledgeSnow',300,1e9,ledge(true));
   form('screeSnow',520,75,scree(true));
+  /* ---- the solid things (kinds 11 and up) ---- */
+  /* a box, each face flat */
+  function box(B,cx,cy,cz,hx,hy,hz,col,k,mat){
+    for(const [n,u,v] of [[[1,0,0],[0,1,0],[0,0,1]],[[-1,0,0],[0,0,1],[0,1,0]],[[0,1,0],[0,0,1],[1,0,0]],[[0,-1,0],[1,0,0],[0,0,1]],[[0,0,1],[1,0,0],[0,1,0]],[[0,0,-1],[0,1,0],[1,0,0]]]){
+      const P=(a,b)=>[cx+(n[0]+a*u[0]+b*v[0])*hx,cy+(n[1]+a*u[1]+b*v[1])*hy,cz+(n[2]+a*u[2]+b*v[2])*hz],kk=k*(n[1]>0?1.12:n[1]<0?.6:.86+.1*n[0]);
+      const q=[P(-1,-1),P(1,-1),P(1,1),P(-1,1)].map(p=>B.v(p[0],p[1],p[2],n[0],n[1],n[2],col,kk,mat));B.quad(q[0],q[1],q[2],q[3]);}}
+  /* A BOULDER: a ball of 32 flat faces, every corner pushed in or out its own way, squat, a third of it in the sand */
+  const boulder=snowy=>B=>{
+    const A=[[1,0,0],[-1,0,0],[0,1,0],[0,-1,0],[0,0,1],[0,0,-1]],R=new Map();
+    const at=d=>{const l=Math.hypot(d[0],d[1],d[2]),u=[d[0]/l,d[1]/l,d[2]/l],key=u.map(x=>Math.round(x*100)).join(',');let k=R.get(key);if(k===undefined){k=r(.8,1.14);R.set(key,k);}
+      return [u[0]*k,u[1]*k*.74+.3,u[2]*k*.94];},mid=(a,b)=>[a[0]+b[0],a[1]+b[1],a[2]+b[2]];
+    for(const [i,j,k] of [[0,2,4],[4,2,1],[1,2,5],[5,2,0],[0,4,3],[4,1,3],[1,5,3],[5,0,3]]){const a=A[i],b=A[j],c=A[k],ab=mid(a,b),bc=mid(b,c),ca=mid(c,a);
+      for(const T of [[a,ab,ca],[ab,b,bc],[ca,bc,c],[ab,bc,ca]]){const P0=at(T[0]),P1=at(T[1]),P2=at(T[2]);
+        let nx=(P1[1]-P0[1])*(P2[2]-P0[2])-(P1[2]-P0[2])*(P2[1]-P0[1]),ny=(P1[2]-P0[2])*(P2[0]-P0[0])-(P1[0]-P0[0])*(P2[2]-P0[2]),nz=(P1[0]-P0[0])*(P2[1]-P0[1])-(P1[1]-P0[1])*(P2[0]-P0[0]);
+        if(nx*(P0[0]+P1[0]+P2[0])+ny*(P0[1]+P1[1]+P2[1]-.9)+nz*(P0[2]+P1[2]+P2[2])<0){nx=-nx;ny=-ny;nz=-nz;}
+        const nl=Math.hypot(nx,ny,nz)||1,up=ny/nl,sn=snowy&&up>.42,col=sn?[.82,.85,.9,2]:[.27,.225,.185],kk=sn?r(.95,1.03):r(.78,1.12)*(.72+.36*Math.max(0,up));
+        B.tri(B.v(P0[0],P0[1],P0[2],nx,ny,nz,col,kk,0),B.v(P1[0],P1[1],P1[2],nx,ny,nz,col,kk,0),B.v(P2[0],P2[1],P2[2],nx,ny,nz,col,kk,0));}}};
+  form('boulder',220,1e9,boulder(false));
+  form('boulderSnow',220,1e9,boulder(true));
+  /* A STREET TREE: a straight young trunk in a square of dark grating, three limbs, a round head of leaf sprays.
+     The leaves are 48.3 (they move with the trunk, as a close tree's own leaves do) and take the tree's green */
+  form('streetTree',300,1e9,B=>{
+    box(B,0,.012,0,.62,.012,.62,[.055,.055,.06,2],1,0);
+    stick(B,[[0,-.1,0],[.03,1.4,.02],[0,2.7,0]],.105,.07,6,[1,1,1,2],46);
+    const C=[0,4.25,0];
+    for(let j=0;j<3;j++){const a=j*2.094+.4,e=[co(a)*.75,3.75+.25*j,si(a)*.75];stick(B,[[0,2.55,0],[e[0]*.5,3.1+.1*j,e[2]*.5],e],.05,.018,4,[1,1,1,2],46);}
+    for(let j=0;j<520;j++){const a=r(0,TAU),uy=r(-.6,1.),h=Math.sqrt(Math.max(0,1-uy*uy)),u=[co(a)*h,uy,si(a)*h],f=Math.pow(rng(),.45);
+      const Q=[C[0]+u[0]*1.65*f,C[1]+u[1]*1.35*f,C[2]+u[2]*1.65*f],D=[u[0]+r(-.5,.5),u[1]*.6-.25+r(-.3,.3),u[2]+r(-.5,.5)],dl=Math.hypot(D[0],D[1],D[2])||1;
+      blade(B,Q,[D[0]/dl,D[1]/dl,D[2]/dl],r(.22,.4),r(.13,.22),.22,[1,1,1],.5+.55*f,1.+.6*f,2,48.3,u);}});
+  /* A HYDRANT: its colour is the instance's (red, or yellow) */
+  form('hydrant',140,1e9,B=>{
+    stick(B,[[0,0,0],[0,.08,0]],.16,.16,8,[1,1,1],0);stick(B,[[0,.08,0],[0,.56,0]],.105,.1,8,[1,1,1],0);stick(B,[[0,.56,0],[0,.63,0],[0,.72,0],[0,.76,0]],.13,.02,8,[1,1,1],0);
+    stick(B,[[-.2,.42,0],[.2,.42,0]],.052,.052,6,[1.15,1.15,1.15],0);stick(B,[[0,.38,.1],[0,.38,.21]],.07,.07,6,[1.15,1.15,1.15],0);});
+  /* A LITTER BIN: a dark ribbed drum with a paler rim */
+  form('bin',180,1e9,B=>{
+    stick(B,[[0,0,0],[0,.82,0]],.25,.27,10,[.07,.1,.085,2],0);stick(B,[[0,.82,0],[0,.9,0]],.29,.29,10,[.2,.21,.2,2],0);stick(B,[[0,.9,0],[0,.9,0]],.29,.2,10,[.02,.02,.02,2],0);});
+  /* A BENCH: iron ends, three seat slats and two back slats of weathered wood; its long side along x, its front to +z */
+  form('bench',140,1e9,B=>{
+    for(const x of [-.72,.72]){box(B,x,.22,.02,.03,.22,.2,[.05,.05,.055,2],1,0);box(B,x,.62,-.2,.03,.22,.03,[.05,.05,.055,2],1,0);}
+    for(let j=0;j<3;j++)box(B,0,.455,-.1+.13*j,.8,.02,.055,[.3,.2,.12,2],.85+.15*j,0);
+    for(let j=0;j<2;j++)box(B,0,.62+.17*j,-.215-.02*j,.8,.065,.018,[.3,.2,.12,2],.9+.1*j,0);});
+  /* A PARKING METER: a grey post and its head */
+  form('meter',320,1e9,B=>{stick(B,[[0,0,0],[0,1.05,0]],.032,.03,5,[.3,.31,.32,2],0);box(B,0,1.17,0,.075,.12,.05,[.16,.17,.19,2],1,0);box(B,0,1.2,.052,.05,.05,.004,[.5,.56,.6,2],1,0);});
   return forms;}
 /* (small, even noise for the drifts: 0 to 1, the same for the same place) */
 const rcLh=(i,j)=>{let n=Math.imul(i,374761393)^Math.imul(j,668265263);n=Math.imul(n^n>>>13,1274126177);return((n^n>>>16)>>>0)/4294967296;};
@@ -14613,13 +14669,27 @@ function rcLifeMargin(i,j){const k=(i+20000)*40000+(j+20000),M=RCLIFE.mar;let m=
       if(s==='sand'||s==='dirt'||s==='grass'||s==='trail'||s==='mud')n+=d<40?1.5:1;}
     m=Math.min(1,n/3);if(M.size>6000)M.clear();M.set(k,m);}
   return m;}
+/* ---------- solid things: into the engine's list of what a car can hit, by 16 m square, and out again ---------- */
+const rcCell=(i,j)=>(i+20000)*40000+(j+20000);
+function rcSolidCells(o,fn){const m=o.r+1.5;for(let i=Math.floor((o.x-m)/16);i<=Math.floor((o.x+m)/16);i++)for(let j=Math.floor((o.z-m)/16);j<=Math.floor((o.z+m)/16);j++)fn(rcCell(i,j));}
+function rcSolidAdd(sol,x,z,r,top){const o={t:'c',x,z,r,top},C=RCLIFE.cols;sol.push(o);RCLIFE.solid++;
+  rcSolidCells(o,k=>{let a=C.get(k);if(!a){a=[];a.cat=null;a.catOf=null;C.set(k,a);}a.push(o);a.cat=null;});}
+function rcSolidDrop(q){if(!q||!q.sol)return;const C=RCLIFE.cols;
+  for(const o of q.sol){RCLIFE.solid--;rcSolidCells(o,k=>{const a=C.get(k);if(!a)return;const i=a.indexOf(o);if(i>=0)a.splice(i,1);a.cat=null;if(!a.length)C.delete(k);});}
+  q.sol=null;}
+{const base=WW.colliders.near;RCLIFE.base=base;
+  /* (the engine's own list for this square, with ours after it: joined once and kept until either changes) */
+  WW.colliders.near=function(x,z){const a=base(x,z),m=RCLIFE.cols.get(rcCell(Math.floor(x/16),Math.floor(z/16)));
+    if(!m||!m.length)return a;if(!a.length)return m;
+    if(!m.cat||m.catOf!==a||m.catN!==a.length){m.cat=a.concat(m);m.catOf=a;m.catN=a.length;}return m.cat;};}
 /* kinds: 0 grass, 1 shrub, 2 yucca, 3 yucca in flower, 4 dead wood, 5 the flowering mat, 6 pebbles,
-   7 a rock ledge, 8 broken stone, 9 and 10 the same two under snow */
+   7 a rock ledge, 8 broken stone, 9 and 10 the same two under snow; and the solid ones: 11 a boulder, 12 under snow,
+   13 a street tree, 14 a hydrant, 15 a litter bin, 16 a bench, 17 a parking meter */
 function rcLifePlot(pi,pj){
   const rand=mulberry(Math.imul(pi*73856093^pj*19349663,0x9e3779b1)+977),arr=[],G=RCLIFE.g,x0=pi*16,z0=pj*16;
   /* (the hollows at the plot's four corners are only worked out once a spot on it turns out to be sand: most plots of
      the county have none, and cost next to nothing) */
-  let h00=-1,h10=0,h01=0,h11=0,m00=-1,m10=0,m01=0,m11=0,road=-1,lo=1e9,hi=-1e9;const A=WG.mlA||{};
+  let h00=-1,h10=0,h01=0,h11=0,m00=-1,m10=0,m01=0,m11=0,road=-1,far=-1,lo=1e9,hi=-1e9;const A=WG.mlA||{},sol=[];
   for(let k=0;k<49;k++){
     const fx=((k%7)+.08+.84*rand())/7,fz=(((k/7)|0)+.08+.84*rand())/7,x=x0+fx*16,z=z0+fz*16;
     const pick=rand(),kr=rand(),yaw=rand()*TAU,size=rand(),tint=rand(),keep=rand();
@@ -14635,7 +14705,14 @@ function rcLifePlot(pi,pj){
       /* (not beside the Pass or the Leap) */
       if(road<0){road=0;for(const [ux,uz] of [[16,0],[-16,0],[0,16],[0,-16],[0,0]]){groundInto(x0+8+ux,z0+8+uz,G);if(G.surf==='asphalt'||G.surf==='gravel'||G.surf==='concrete')road=1;}}
       if(road)continue;
-      const snowy=y0>2300+70*(rcLn(x/31+2.2,z/31+8.8)-.5)?2:0,kind=(kr<.4?7:8)+snowy,sc=kind===7||kind===9?.6+.55*size:.7+.6*size,tn=.85+.32*tint;
+      const snowy=y0>2300+70*(rcLn(x/31+2.2,z/31+8.8)-.5)?2:0,tn=.85+.32*tint;
+      /* (one in seven is a boulder, where no road is within 45 m and the Summit's start is not near) */
+      if(keep<.145){
+        if(far<0){far=0;for(const [ux,uz] of [[45,0],[-45,0],[0,45],[0,-45],[32,32],[-32,32],[32,-32],[-32,-32]]){groundInto(x0+8+ux,z0+8+uz,G);if(G.surf==='asphalt'||G.surf==='gravel'||G.surf==='concrete')far=1;}
+          const Sm=WG.rcX().sum;if(Math.hypot(x0+8-Sm.x,z0+8-Sm.z)<90)far=1;}
+        if(!far){const sc=.5+1.*size*size,kind=snowy?12:11;lo=Math.min(lo,y0);hi=Math.max(hi,y0+1.5);
+          arr.push(x,y0,z,yaw,sc,kind,0,tn,tn*(.96+.06*kr),tn*(.92+.1*size));rcSolidAdd(sol,x,z,.8*sc,y0+1.02*sc);continue;}}
+      const kind=(kr<.4?7:8)+snowy,sc=kind===7||kind===9?.6+.55*size:.7+.6*size;
       lo=Math.min(lo,y0);hi=Math.max(hi,y0);arr.push(x,y0,z,yaw,sc,kind,keep,tn,tn*(.96+.06*kr),tn*(.92+.1*size));continue;}
     if(!salt&&!rim&&G.surf!=='sand'||G.n[1]<.9||G.y>200)continue;
     const gy=G.y,gn=G.n[1];
@@ -14666,29 +14743,62 @@ function rcLifePlot(pi,pj){
     else{kind=6;sc=.7+.9*size;R=Gc=Bc=.9+.2*tint;}
     const y=gy-(kind===4?.02:0);lo=Math.min(lo,y);hi=Math.max(hi,y);
     arr.push(x,y,z,yaw,sc,kind,keep,R,Gc,Bc);}
-  return {d:new Float32Array(arr),a:[x0-2,lo-1,z0-2],b:[x0+18,hi+3.5,z0+18]};}
+  /* THE TOWN'S PAVEMENTS (only round the town: its streets reach 360 m out) */
+  if(Math.abs(x0+8)<560&&Math.abs(z0+8)<560){
+    const seen=new Set(),base=RCLIFE.base,surfAt=(x,z)=>{groundInto(x,z,G);return G.surf;};
+    for(let k=0;k<64;k++){
+      const x=x0+1+2*(k&7),z=z0+1+2*(k>>3);if(surfAt(x,z)!=='concrete')continue;
+      /* which way the street is, and how far its tarmac: on exactly one side, within 3 m */
+      let n=0,ux=0,uz=0,da=0;
+      for(const [dx,dz] of [[1,0],[-1,0],[0,1],[0,-1]])for(let d=.5;d<=3;d+=.5)if(surfAt(x+dx*d,z+dz*d)==='asphalt'){n++;ux=dx;uz=dz;da=d;break;}
+      if(n!==1)continue;
+      /* a stride in from the kerb, and on its 2.5 m station along the street */
+      let px=x+ux*(da-1.15),pz=z+uz*(da-1.15);const si=Math.round((ux?pz:px)/2.5);if(ux)pz=si*2.5;else px=si*2.5;
+      if(px<x0||px>=x0+16||pz<z0||pz>=z0+16)continue;
+      const key=(ux+1)*3+(uz+1)+','+si+','+Math.round(ux?px:pz);if(seen.has(key))continue;seen.add(key);
+      if(surfAt(px,pz)!=='concrete'||surfAt(px+ux*.6,pz+uz*.6)==='asphalt'||surfAt(px+ux*2.2,pz+uz*2.2)!=='asphalt')continue;const y=G.y;groundInto(px,pz,G);const py=G.y;
+      /* not at a corner (tarmac along the street within 7 m), not on a wide pad with nothing behind it */
+      const tx=uz,tz=ux;if(surfAt(px+tx*3.5,pz+tz*3.5)==='asphalt'||surfAt(px-tx*3.5,pz-tz*3.5)==='asphalt'||surfAt(px+tx*7,pz+tz*7)==='asphalt'||surfAt(px-tx*7,pz-tz*7)==='asphalt')continue;
+      let behind=false;for(const d of [2.5,4.5,6.5]){const bx=px-ux*d,bz=pz-uz*d;if(surfAt(bx,bz)!=='concrete'){behind=true;break;}
+        const L=base(bx,bz);for(let q=0;q<L.length;q++){const o=L[q];if(o.t!=='c'&&bx>o.x0&&bx<o.x1&&bz>o.z0&&bz<o.z1){behind=true;break;}}if(behind)break;}
+      if(!behind)continue;
+      /* not on top of something the town already put there (a lamp post, a sign) */
+      let clear=true;{const L=base(px,pz);for(let q=0;q<L.length;q++){const o=L[q];if(o.t==='c'?Math.hypot(px-o.x,pz-o.z)<o.r+.9:px>o.x0-.6&&px<o.x1+.6&&pz>o.z0-.6&&pz<o.z1+.6){clear=false;break;}}}
+      if(!clear)continue;
+      const h1=rcLh(si*7+(ux+1)*3+uz,Math.round(ux?px:pz)),h2=rcLh(si*13+5,Math.round(ux?px:pz)+11),yw=Math.atan2(ux,uz);
+      let kind=-1,sc=1,R=1,Gc=1,Bc=1,cr=0,top=0;
+      if(((si%4)+4)%4===0){if(h1<.82){kind=13;sc=.85+.4*h2;const g=h1/.82;R=lerp(.085,.14,g);Gc=lerp(.15,.19,g);Bc=lerp(.035,.05,g);cr=.2;top=3;}}
+      else if(h1<.09){kind=14;if(h2<.3){R=.62;Gc=.5;Bc=.05;}else{R=.5;Gc=.05;Bc=.035;}cr=.24;top=1.;}
+      else if(h1<.2){kind=15;cr=.3;top=1.05;}
+      else if(h1<.29){kind=16;cr=-1;top=.9;}
+      else if(h1<.52){kind=17;cr=.12;top=1.35;}
+      if(kind<0)continue;
+      lo=Math.min(lo,py);hi=Math.max(hi,py+(kind===13?7:1.5));arr.push(px,py,pz,kind===13?h2*TAU:yw,sc,kind,0,R,Gc,Bc);
+      if(cr>0)rcSolidAdd(sol,px,pz,cr*(kind===13?sc:1),py+top);
+      else{rcSolidAdd(sol,px+tx*.42,pz+tz*.42,.36,py+top);rcSolidAdd(sol,px-tx*.42,pz-tz*.42,.36,py+top);}}}
+  return {d:new Float32Array(arr),a:[x0-2,lo-1,z0-2],b:[x0+18,hi+3.5,z0+18],sol:sol.length?sol:null};}
 const RCLIFE_KIND=[0,1,2,3,4,5,6];
 function rcLifePrepare(cam){
   const A=RCLIFE;A.tris=0;A.n=0;A.active=false;
+  if(DEVW.off.trees&&A.plots.size){for(const q of A.plots.values())rcSolidDrop(q);A.plots.clear();}
   if(!cam||!WORLD.ready||DEVW.off.trees)return;
   const t0=performance.now(),e=cam.eye,F=frustum(cam.VPw),lvl=GFX.level;
   const R=lvl==='mobile'?60:lvl==='low'?85:lvl==='medium'?115:lvl==='ultra'?185:150,thin=lvl==='mobile'?.55:lvl==='low'?.75:1;
   const P=A.forms||(A.forms=rcLifeForms()),L=A.plots;for(const b of P)b.n=0;
-  const ci=Math.floor(e[0]/16),cj=Math.floor(e[2]/16),rr=Math.ceil(R/16);let made=0;
+  const RS=Math.max(R,140),ci=Math.floor(e[0]/16),cj=Math.floor(e[2]/16),rr=Math.ceil(RS/16);let made=0;
   for(let dj=-rr;dj<=rr;dj++)for(let di=-rr;di<=rr;di++){
     const i=ci+di,j=cj+dj,cx=(i+.5)*16-e[0],cz=(j+.5)*16-e[2],dd=cx*cx+cz*cz;
-    if(dd>(R+12)*(R+12))continue;
+    if(dd>(RS+12)*(RS+12))continue;
     const key=(i+20000)*40000+(j+20000);let q=L.get(key);
     if(!q){
       /* (a plot is only worked out once its ground has arrived, a few a frame, the near ones first in effect: the
          far ones are waiting on their ground anyway) */
       if(made>=(dd<40*40?12:3))continue;const c=chunkAt((i+.5)*16,(j+.5)*16);if(!c||!c.H)continue;
-      q=rcLifePlot(i,j);L.set(key,q);made++;A.made++;if(L.size>1400)L.delete(L.keys().next().value);}
+      q=rcLifePlot(i,j);L.set(key,q);made++;A.made++;if(L.size>1600){const old=L.keys().next().value;rcSolidDrop(L.get(old));L.delete(old);}}
     const p=q.d;if(!p.length||!boxVisible(F,q.a,q.b))continue;
     for(let k=0;k<p.length;k+=10){
-      if(p[k+6]>thin)continue;
-      const kind=p[k+5]|0,b=P[kind];if(b.n>=b.limit)continue;
-      const x=p[k],y=p[k+1],z=p[k+2],dx=x-e[0],dy=y-e[1],dz=z-e[2],d2=dx*dx+dy*dy+dz*dz,reach=Math.min(R,b.reach);
+      const kind=p[k+5]|0,b=P[kind],hard=kind>10;if(!hard&&p[k+6]>thin||b.n>=b.limit)continue;
+      const x=p[k],y=p[k+1],z=p[k+2],dx=x-e[0],dy=y-e[1],dz=z-e[2],d2=dx*dx+dy*dy+dz*dz,reach=hard?RS:Math.min(R,b.reach);
       if(d2>reach*reach)continue;
       const f=1-sst(.72,1,Math.sqrt(d2)/reach);if(f<.04)continue;
       const s=p[k+4]*Math.sqrt(f),o=b.n++*12,Q=b.data;
@@ -14705,7 +14815,7 @@ function rcLifeDraw(u,shadow,k){
   gl.uniform1f(u.uInst,1);let t=0;
   for(const b of A.forms){if(!b.n||shadow&&(b.name==='mat'||b.name==='pebbles'))continue;drawMeshI(b.mesh);t+=b.n*b.tris;}
   gl.uniform1f(u.uInst,0);return t;}
-window.__rcLife=()=>{const A=RCLIFE,o={n:A.n,tris:A.tris,ms:+A.ms.toFixed(2),plots:A.plots.size,made:A.made,by:{}};if(A.forms)for(const b of A.forms)o.by[b.name]=b.n+'x'+b.tris;
+window.__rcLife=()=>{const A=RCLIFE,o={n:A.n,tris:A.tris,ms:+A.ms.toFixed(2),plots:A.plots.size,made:A.made,solid:A.solid,by:{}};try{const t=GAME.car;o.car=[+t.p[0].toFixed(1),+t.p[1].toFixed(1),+t.p[2].toFixed(1)];o.mph=+(Math.hypot(t.v[0],t.v[1],t.v[2])*2.237).toFixed(1);}catch(e){}if(A.forms)for(const b of A.forms)o.by[b.name]=b.n+'x'+b.tris;
   try{const c=R&&LAND&&LAND.c;if(c){const g={y:0,n:[0,1,0],surf:''};groundInto(c.eye[0],c.eye[2],g);o.at=[Math.round(c.eye[0]),Math.round(g.y),Math.round(c.eye[2])];o.surf=g.surf;}}catch(e){o.err=String(e);}return o;};
 /* =====================================================================================
    LOOK PASS 4: A CLOSE TREE'S OWN LEAVES (Dec 19, 2026).
@@ -14787,6 +14897,10 @@ function rcTwigDraw(u){
   const A=RCTW;if(!A.active)return 0;
   gl.uniform1f(u.uInst,1);for(const b of A.forms)if(b.n)drawMeshI(b.mesh);gl.uniform1f(u.uInst,0);return A.tris;}
 window.__rcTwig=()=>({n:RCTW.n,tris:RCTW.tris,forms:RCTW.forms?RCTW.forms.map(b=>b.cards+' cards, '+b.tris+' tris, '+b.n+' drawn'):null});
+/* (for the tools: the solid things within d metres of the truck, nearest first) */
+window.__rcSolids=(d=60)=>{const t=GAME.car,out=[];for(const q of RCLIFE.plots.values())if(q.sol)for(const o of q.sol){const r=Math.hypot(o.x-t.p[0],o.z-t.p[2]);if(r<d)out.push([+r.toFixed(1),+o.x.toFixed(2),+o.z.toFixed(2),o.r,+(o.top-t.p[1]).toFixed(2)]);}return out.sort((a,b)=>a[0]-b[0]).slice(0,12);};
+/* (for the tools: does the physics find something solid at this point, how deep in, and which way is out) */
+window.__rcWall=(x,y,z)=>{const o={pen:0,n:[0,0,0]},hit=RANCH.world.wall([x,y,z],o);return hit?[true,+o.pen.toFixed(3),[+o.n[0].toFixed(2),+o.n[2].toFixed(2)]]:[false];};
 function mlVergePrepare(cam){
   const s=MLS,A=MLVERGE;A.tris=0;A.active=false;
   if(!s.ready||!cam||DEVW.off.trees)return;
@@ -23239,7 +23353,7 @@ window.__mlt={MLT,MLT2,ML_PLAY};
    stay out of the menus. The build's name in the corner, so you can tell which one you opened. On the phone's
    driving screen: no N2O, O/D OFF, REAR or HORN buttons (his rule: every button has to earn its place).
    ===================================================================================== */
-const ML_BUILD='Redline County · One Map 6 · The Great Dune · Look 5';
+const ML_BUILD='Redline County · One Map 6 · The Great Dune · Look 6';
 /* (Redline County) the places a drive starts: [x, z, heading] (heading 0 east, a quarter turn north) */
 const RC_STARTS=[{id:'town',name:'Downtown',at:()=>[58,95,-PI/2]},{id:'trail',name:'Trailhead',at:()=>[HOME[0],HOME[1],HOME[2]]},
   {id:'salt',name:'Salt flats',at:()=>[-220,-1860,PI/2]},{id:'dunes',name:'Dunes',at:()=>[260,1790,-PI/2]},

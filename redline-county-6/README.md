@@ -2,9 +2,9 @@
 
 One map: the town, the high country round it, the salt flats, the white sand dunes, the pass and the Great Dune's summit. Drive it in the Rock & Mud or the stock SUV, or fly the bush plane.
 
-This folder holds the game as Christopher shared it on Dec 19, 2026, and five look passes on top of it: the dunes, the salt flats, the Great Dune's snow and rock, the high country's trees, then the town's surfaces.
+This folder holds the game as Christopher shared it on Dec 19, 2026, and six look passes on top of it: the dunes, the salt flats, the Great Dune's snow and rock, the high country's trees, the town's surfaces, then solid things.
 
-![Look 5, before and after](docs/pictures/look-5-before-and-after.jpg)
+![Look 6, before and after](docs/pictures/look-6-before-and-after.jpg)
 
 ## Play it
 
@@ -12,7 +12,7 @@ Open one of these in Chrome or Edge. Each is one file and needs no internet.
 
 | File | What it is |
 |---|---|
-| `build/Redline-County-6-The-Great-Dune-Look-5.html` | The game with look passes 1 to 5 (23.8 MB). Its corner label ends "Look 5". |
+| `build/Redline-County-6-The-Great-Dune-Look-6.html` | The game with look passes 1 to 6 (23.8 MB). Its corner label ends "Look 6". |
 | `original/Redline-County-6-The-Great-Dune.html` | The game exactly as shared (23.7 MB). |
 
 ## Look pass 1: the dunes (Dec 19, 2026)
@@ -128,6 +128,34 @@ All of it fades out with distance, the fine parts first. On Mobile and Low the t
 | Cactus Street, Mobile | Runs; town unchanged |
 | Dunes, High | Unchanged |
 
+![Look 5, before and after](docs/pictures/look-5-before-and-after.jpg)
+
+## Look pass 6: solid things (Dec 19, 2026)
+
+Until this pass nothing the look passes added could be hit. This is the first pass that changes driving.
+
+- **How.** The game's own solid things (trees, posts, walls) are circles and boxes with a height, and a car's body is pushed out of any it enters. Things marked solid here join that same list as their patch of ground is made and leave it when the patch is let go. So they stop the truck exactly as the game's own trees do, the police see them in their way, and passing one close at speed scores a close call.
+- **Street furniture.** Along the town's pavements, a stride in from the kerb: a street tree every ten metres or so, and between them hydrants, litter bins, benches and parking meters. Corners are left clear, and so are wide pads like forecourts.
+- **Boulders.** On the Great Dune, among the ledges: half a metre to a metre and a half. Never within 45 m of the Pass or the Leap, or 90 m of the Summit's start.
+- **Always seen.** A solid thing is never thinned by the graphics setting and is drawn from at least 140 m on every setting, so nothing is hit that was not seen coming.
+
+Still not solid: the plants on the sand and at the salt's edge, the low rock ledges, and the dead wood.
+
+### Checked
+
+| Test | Result |
+|---|---|
+| Does the physics see the new things? Asked it directly at five of them | Yes at all five. In a control copy with the same things drawn but not registered: no at all five |
+| Drove across the street at a street tree, throttle held | Reached 24 mph and stopped dead with the bumper on the trunk, 2.4 m short of its middle |
+| The same drive in the control copy | Drove through the tree at 27 mph and stopped at the building behind it |
+| Cactus Street, High | 23 trees, 8 hydrants, 9 bins, 3 benches, 17 meters in view |
+| Cactus Street, Mobile | 91 things, about 56,000 triangles. Solid things are not thinned, so the town costs the phone more than the earlier passes did |
+| Dunes, trailhead | No solid things, as intended |
+
+Not tested: a boulder strike on the Dune (the physics sees boulders the same way as the street trees), traffic or police meeting the furniture, and any race or challenge route that crosses a pavement.
+
+Seen while testing, and there before this pass: driving along the Cactus Street pavement, the truck slows from 23 mph to a crawl near z = -75 with nothing of mine in the way. It does the same in the control copy.
+
 Not yet tested on Christopher's laptop or Pixel 7a.
 
 ## How the look passes are kept
@@ -137,7 +165,7 @@ The game is one file, and that file is its source. So the passes are kept as one
 | File | What it holds |
 |---|---|
 | `look/changes.py` | Each change: the exact text in the original and what replaces it. The sand's, the salt's and the snow's shading, the bark's relief, the town's walls, pavements and roads, the plants' wind, the hooks that draw them, the corner label. |
-| `look/life.js` | The new code that grows things on the sand and at the salt's edge, and lays rock on the Great Dune, and the code that gives a close tree its own leaves: the shapes, the rules for where each grows, and the drawing. |
+| `look/life.js` | The new code that grows things on the sand and at the salt's edge, and lays rock on the Great Dune, the code that gives a close tree its own leaves, and the solid things: the shapes, the rules for where each grows, and the drawing. |
 | `look/build.py` | Applies the changes to the original and writes the file in `build/`. |
 
 ```
@@ -145,13 +173,13 @@ python3 look/build.py
 python3 look/build.py --check
 ```
 
-The first writes the build. The second builds in memory and compares with the file in `build/`; on Dec 19, 2026 they were the same, byte for byte. The Look 1 to 4 files are in this branch's history (commits `e02471c`, `31c748b`, `50690f9` and `67109e2`). Every change must be found exactly once in the original, or the build stops and says which one.
+The first writes the build. The second builds in memory and compares with the file in `build/`; on Dec 19, 2026 they were the same, byte for byte. The Look 1 to 5 files are in this branch's history (commits `e02471c`, `31c748b`, `50690f9`, `67109e2` and `be356c8`). Every change must be found exactly once in the original, or the build stops and says which one.
 
-In the game, `window.__rcLife()` in the browser's console gives the count of each plant in view, and `window.__rcTwig()` the close trees.
+In the game, `window.__rcLife()` in the browser's console gives the count of each plant in view, `window.__rcTwig()` the close trees, and `window.__rcSolids()` the solid things near the truck.
 
 ## What comes next
 
-1. A frame-rate test of all five passes on Christopher's laptop and Pixel 7a. None has been run yet.
-2. Making added things solid. That opens the way to street trees, benches and hydrants in town, and to bigger rock on the Dune.
+1. A drive on Christopher's laptop and Pixel 7a. No pass has run there yet, and this last one changes driving.
+2. More kinds of street furniture, and solid rock elsewhere, now that solid things are possible.
 
 ![The four places before](docs/pictures/four-places-before.jpg)
