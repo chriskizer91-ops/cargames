@@ -2,9 +2,9 @@
 
 One map: the town, the high country round it, the salt flats, the white sand dunes, the pass and the Great Dune's summit. Drive it in the Rock & Mud or the stock SUV, or fly the bush plane.
 
-This folder holds the game as Christopher shared it on Dec 19, 2026, and four look passes on top of it: the dunes, the salt flats, the Great Dune's snow and rock, then the high country's trees.
+This folder holds the game as Christopher shared it on Dec 19, 2026, and five look passes on top of it: the dunes, the salt flats, the Great Dune's snow and rock, the high country's trees, then the town's surfaces.
 
-![Look 4, before and after](docs/pictures/look-4-before-and-after.jpg)
+![Look 5, before and after](docs/pictures/look-5-before-and-after.jpg)
 
 ## Play it
 
@@ -12,7 +12,7 @@ Open one of these in Chrome or Edge. Each is one file and needs no internet.
 
 | File | What it is |
 |---|---|
-| `build/Redline-County-6-The-Great-Dune-Look-4.html` | The game with look passes 1 to 4 (23.8 MB). Its corner label ends "Look 4". |
+| `build/Redline-County-6-The-Great-Dune-Look-5.html` | The game with look passes 1 to 5 (23.8 MB). Its corner label ends "Look 5". |
 | `original/Redline-County-6-The-Great-Dune.html` | The game exactly as shared (23.7 MB). |
 
 ## Look pass 1: the dunes (Dec 19, 2026)
@@ -106,6 +106,28 @@ The cards are still there underneath; the leaves are added, not swapped in. They
 | Trailhead, Mobile | None, as intended; bark relief on |
 | Dunes, High | Unchanged from Look 3 |
 
+![Look 4, before and after](docs/pictures/look-4-before-and-after.jpg)
+
+## Look pass 5: the town's surfaces (Dec 19, 2026)
+
+The town was the plainest place left: flat walls in one clean colour, every window one black pane, blank pavements. This pass changes only how surfaces are painted. It adds no objects, so nothing about driving changes.
+
+- **Windows.** Each is divided by a bar down its middle and, on most, a sash bar across. By day some have a blind part way down and some a curtain at the sides, each in its own muted colour. At night the lit ones show their bars.
+- **Walls.** The window's head lies in shadow, a paler sill runs under it, and the wall below is stained where rain runs off. Long streaks fall from the roofline, the paint has faded in soft patches, and a line marks each floor.
+- **Pavements.** Each 4 m bay is scored into nine flags, every flag a shade of its own. Here and there one has cracked, and old gum dots the concrete.
+- **Roads.** A dark line of oil runs down the middle of each lane, heavier in some stretches. There are patches where the road was dug up and filled, black tar lines along cracks, an iron cover every forty metres or so in town, and paint worn through in places.
+
+All of it fades out with distance, the fine parts first. On Mobile and Low the town is as it was: those settings draw no fine detail.
+
+### Checked
+
+| Where | Result |
+|---|---|
+| Cactus Street and Copper Street, High, by day | Windows, walls, road wear as described |
+| Cactus Street, High, full moon | Lit windows show their bars; nothing glows that should not |
+| Cactus Street, Mobile | Runs; town unchanged |
+| Dunes, High | Unchanged |
+
 Not yet tested on Christopher's laptop or Pixel 7a.
 
 ## How the look passes are kept
@@ -114,7 +136,7 @@ The game is one file, and that file is its source. So the passes are kept as one
 
 | File | What it holds |
 |---|---|
-| `look/changes.py` | Each change: the exact text in the original and what replaces it. The sand's, the salt's and the snow's shading, the bark's relief, the plants' wind, the hooks that draw them, the corner label. |
+| `look/changes.py` | Each change: the exact text in the original and what replaces it. The sand's, the salt's and the snow's shading, the bark's relief, the town's walls, pavements and roads, the plants' wind, the hooks that draw them, the corner label. |
 | `look/life.js` | The new code that grows things on the sand and at the salt's edge, and lays rock on the Great Dune, and the code that gives a close tree its own leaves: the shapes, the rules for where each grows, and the drawing. |
 | `look/build.py` | Applies the changes to the original and writes the file in `build/`. |
 
@@ -123,14 +145,13 @@ python3 look/build.py
 python3 look/build.py --check
 ```
 
-The first writes the build. The second builds in memory and compares with the file in `build/`; on Dec 19, 2026 they were the same, byte for byte. The Look 1, 2 and 3 files are in this branch's history (commits `e02471c`, `31c748b` and `50690f9`). Every change must be found exactly once in the original, or the build stops and says which one.
+The first writes the build. The second builds in memory and compares with the file in `build/`; on Dec 19, 2026 they were the same, byte for byte. The Look 1 to 4 files are in this branch's history (commits `e02471c`, `31c748b`, `50690f9` and `67109e2`). Every change must be found exactly once in the original, or the build stops and says which one.
 
 In the game, `window.__rcLife()` in the browser's console gives the count of each plant in view, and `window.__rcTwig()` the close trees.
 
 ## What comes next
 
-1. A frame-rate test of all four passes on Christopher's laptop and Pixel 7a. None has been run yet.
-2. Making the larger things solid, so bigger rock could stand on the Dune.
-3. The town.
+1. A frame-rate test of all five passes on Christopher's laptop and Pixel 7a. None has been run yet.
+2. Making added things solid. That opens the way to street trees, benches and hydrants in town, and to bigger rock on the Dune.
 
 ![The four places before](docs/pictures/four-places-before.jpg)

@@ -5731,6 +5731,15 @@ void main(){
 #ifndef LEAN_D
       vec3 b=vnd(wp*24.);gG+=b.yz*24.*.0007*near(.03);alb*=1.-.18*smoothstep(.6,.85,fbmS(wp*.35))*DET*(pad?1.3:1.);
 #endif
+#ifndef LEAN_D
+      /* (look pass 5) THE PAVEMENT, WALKED ON. It was one slab 4 m square after another, all one grey. A pavement is
+         poured in flags about a stride and a half across: so each 4 m bay is scored into nine, every flag a shade
+         of its own; here and there one has cracked across; and it is dotted with old gum, darker than the concrete */
+      if(!pad&&abs(N.y)>.7){vec2 sq=wp/1.33333,sf=fract(sq);float j2=max(step(sf.x,.011),step(sf.y,.011));
+        alb*=(1.-.2*j2*near(.05))*(.93+.14*h12(floor(sq)+3.)*near(.7));
+        float ck=abs(vn(wp*.55+vec2(3.,8.))-.5);alb*=1.-.42*(1.-smoothstep(0.,.006,ck))*step(.62,h12(floor(wp/4.)+5.))*near(.03);
+        vec4 gm=cell(wp*2.6);alb*=1.-.45*(1.-smoothstep(.03,.06,gm.x))*step(.72,gm.w)*near(.04);}
+#endif
     }
     else if(m==47){float rib=abs(fract((Pw.x+Pw.z)*3.6+(em>.5?Pw.y*3.6:0.))-.5),st=smoothstep(.55,.85,vn(vec2((Pw.x+Pw.z)*2.,Pw.y*.25)))*.35;
       alb*=(.86+.22*rib*(1.-uTexOn))*(1.-st*.5);alb=mix(alb,vec3(.18,.08,.04),st*.35);alb=photoUV(alb,T_SHEET,vec2((Pw.x+Pw.z)+(em>.5?Pw.y:0.),em>.5?Pw.x-Pw.z:Pw.y));spec=em>.5?.15:.5;shin=em>.5?20.:60.;metal=em>.5?.2:.6*(1.-st);em=0.;ground=false;}
@@ -5765,6 +5774,22 @@ void main(){
         asphaltDetail(wp,ac,ad,el);ac=photoG(ac,T_ASPHALT,wp);
         /* (the tyres' darker tracks, over the photograph) */
         ac*=1.-.12*exp(-pow((q-lane*.28)/.45,2.))-.12*exp(-pow((q-lane*.72)/.45,2.));
+#ifndef LEAN_D
+        /* (look pass 5) THE ROAD, USED. Between the tyres' tracks, the dark line of oil that drips from the middle
+           of every car, heavier in some stretches; here and there a patch where it was dug up and filled, newer and
+           darker or older and paler than the road round it, with a tarred edge; black lines of tar poured along its
+           cracks; in town, an iron cover every forty metres or so. And the paint (below) is worn through in places */
+        {float fo=near(.3);if(fo>0.){
+          float oil=exp(-pow((q-lane*.5)/.26,2.))*smoothstep(.4,.8,vn(vec2(sx*.9,d*3.)+3.))*(.45+.55*vn(vec2(sx*.07,7.)));
+          ac*=1.-.3*oil*fo;
+          vec2 pq=vec2(sx/9.,d/2.6),pf=fract(pq);float ph=h12(floor(pq)+11.);
+          if(ph>.87&&ad<el-.4){vec2 pd=abs(pf-.5)-vec2(.16+.3*fract(ph*7.),.24+.24*fract(ph*13.));float pm=max(pd.x*9.,pd.y*2.6);
+            ac=mix(ac,ac*(fract(ph*31.)>.5?1.24:.72),step(pm,0.)*fo);ac*=1.-.5*(1.-smoothstep(0.,.05,abs(pm)))*near(.05);}
+          float tk=abs(vn(vec2(sx*.22,d*.5)+vec2(5.,1.))-.5);ac*=1.-.6*(1.-smoothstep(0.,.012,tk))*step(.55,vn(vec2(sx*.03,2.)))*near(.05);
+          if(cls>6.5){float mi=floor(sx/37.),mh=h12(vec2(mi,cls)+2.);
+            if(mh>.35){float md=length(vec2(sx-(mi+.5)*37.,ad-med-lane*.5));
+              if(md<.37)ac=md<.33?vec3(.046,.045,.047)*(.75+.5*step(.5,fract(md*13.)))*(.8+.4*n3):vec3(.03);}}}}
+#endif
         float wht=step(el-.16,ad)*step(ad,el),yel;
         if(cls>5.5){yel=med>0.?step(abs(ad-med+.1),.065):lanes>1.5?step(.07,ad)*step(ad,.19):step(ad,.065)*step(fract(sx/12.),.25);
           float lw=0.;for(int k=1;k<3;k++){if(float(k)>=lanes)break;lw=max(lw,step(abs(ad-med-lane*float(k)),.065));}
@@ -5776,7 +5801,7 @@ void main(){
         else{yel=cls>4.5?step(.07,ad)*step(ad,.19):step(ad,.065)*step(fract(sx/12.),.25);
           if(cls>4.5)wht=max(wht,step(abs(ad-lane),.065)*step(fract(sx/12.),.25));}
         /* (the paint looked up only where a line is: a mix at weight 0 is the tarmac itself) */
-        if(wht>0.)ac=mix(ac,roadPaint(vec3(.6,.6,.58),wp),wht*(.75+.25*n3));if(yel>0.)ac=mix(ac,roadPaint(vec3(.58,.42,.07),wp),yel*(.75+.25*n3));
+        float pw=(.75+.25*n3)*(.5+.5*smoothstep(.2,.6,vn(wp*.6+vec2(9.,4.))));if(wht>0.)ac=mix(ac,roadPaint(vec3(.6,.6,.58),wp),wht*pw);if(yel>0.)ac=mix(ac,roadPaint(vec3(.58,.42,.07),wp),yel*pw);
       }
       /* (worn tarmac is rough: a glint of the sky low down, not a mirror) */
       alb=ac;spec=.15;shin=6.;em=0.;
@@ -5807,7 +5832,7 @@ void main(){
             if(side>.3&&open>0.&&v>3.45&&v<4.3){alb=sc*.3;emc+=sc*.35*(1.2+.8*h12(vec2(hs2,3.)))*uNight;}else alb=vec3(.12,.11,.1);}
           else alb=vec3(.2);}
         else{
-          float vv=v-gf,fi=floor(vv/fh),fv=fract(vv/fh)*fh,bi=floor(u/bw),bu=fract(u/bw)*bw,r1=h12(vec2(bi,fi)+sd*13.71),r2=h12(vec2(fi,bi*1.7)+sd*5.3);
+          float vv=v-gf,fi=floor(vv/fh),fv=fract(vv/fh)*fh,bi=floor(u/bw),bu=fract(u/bw)*bw,r1=h12(vec2(bi,fi)+sd*13.71),r2=h12(vec2(fi,bi*1.7)+sd*5.3);float wX=9.,wY=0.,wW=1.,wH=1.;
           if(style==0){
 #if T_BRICK>=0
             alb=photoWall(tint,T_BRICK,vec2(u,v),1.);
@@ -5816,14 +5841,47 @@ void main(){
             alb=tint*(.88+.14*h12(floor(bk))*near(.06))*(1.-mort*.3*near(.02));
 #endif
             float wx=abs(bu-bw*.5),wy=fv-fh*.5+.15,ww=bw*.27,wh=fh*.3;
-            if(wx<ww+.08&&abs(wy)<wh+.08)alb=vec3(.42,.4,.36);if(wx<ww&&abs(wy)<wh)glass=1.;}
+            if(wx<ww+.08&&abs(wy)<wh+.08)alb=vec3(.42,.4,.36);if(wx<ww&&abs(wy)<wh)glass=1.;wX=wx;wY=wy;wW=ww;wH=wh;}
           else if(style==1){alb=photoWall(tint*(.8+.25*nB),T_CONCRETE,vec2(u,v),.5);float jn=min(abs(fv-.02),abs(bu-.01));alb*=1.-(1.-smoothstep(0.,.03,jn))*.4;
-            if(fv>fh*.38&&fv<fh*.9&&abs(bu-bw*.5)<bw*.46)glass=1.;}
+            if(fv>fh*.38&&fv<fh*.9&&abs(bu-bw*.5)<bw*.46)glass=1.;wX=abs(bu-bw*.5);wY=fv-fh*.64;wW=bw*.46;wH=fh*.26;}
           else if(style==2){float mx=min(bu,bw-bu),my=min(fv,fh-fv);
             if(mx<.05||my<.05){alb=vec3(.08,.085,.09);rough=.35;}else if(fv<fh*.22){alb=tint*.3;glass=.6;}else glass=1.;}
           else if(style==3){alb=photoWall(tint*(.82+.25*nB),T_STUCCO,vec2(u,v),1.);float wx=abs(bu-bw*.5),wy=fv-fh*.52,ww=bw*.24,wh=fh*.33;
-            if(wx<ww+.07&&abs(wy)<wh+.07)alb=vec3(.85,.84,.8);if(wx<ww&&abs(wy)<wh)glass=1.;}
+            if(wx<ww+.07&&abs(wy)<wh+.07)alb=vec3(.85,.84,.8);if(wx<ww&&abs(wy)<wh)glass=1.;wX=wx;wY=wy;wW=ww;wH=wh;}
           else{float rib=abs(fract(u*4.)-.5);alb=tint*(.7+.3*rib)*(.75+.3*nB);rough=.45;if(fv>fh*.55&&fv<fh*.85&&r1<.25)glass=1.;}
+#ifndef PROBE
+          /* (look pass 5) THE WALLS, LIVED IN AND RAINED ON. Every window was one black pane in a flat wall, and
+             every wall one clean colour. Now, from what the shader already knows (which bay and floor this is, where
+             its window sits, the building's own number):
+             - a window is divided: a bar down its middle, and on most a sash bar across
+             - by day some have a blind part way down (slatted, close to), some a curtain at the sides, each in a
+               colour of its own; these panes reflect less
+             - its head lies in shadow (the pane sits back from the wall), a paler sill runs under it, and below
+               the sill the wall is stained where rain runs off it
+             - the wall itself: long vertical streaks under the roofline's drips, soft patches where it has faded
+               or been repainted, and a line at each floor
+             All of it fades out with distance (the fine parts first). The glass curtain wall keeps its own grid and
+             gains only the blinds */
+          {float fw=near(.3),ff=near(.07);
+            if(fw>0.){
+              if(wX<8.&&glass>.9){
+                float top=wH-wY,cov=r2<.44?.15+.75*fract(r2*7.3):0.;
+                float bar=style==2?0.:max(step(wX,.03),step(abs(wY-wH*.1),.03)*step(.35,fract(r1*5.7)));
+                if(bar>0.&&ff>0.){glass=0.;alb=style==0?vec3(.42,.4,.36):style==3?vec3(.85,.84,.8):vec3(.11,.115,.12);}
+                else if(top<cov*wH*2.){float sl=1.-.22*step(.55,fract(top*24.))*near(.025);
+                  alb=mix(vec3(.5,.47,.41),vec3(.66,.65,.62),h12(vec2(r1*7.,r2*3.)+sd))*sl;glass=.22*fw+1.-fw;if(fw<1.)alb=mix(vec3(.012,.014,.016),alb,fw);}
+                else if((style==0||style==3)&&r1>.74&&wX>wW*(.3+.5*fract(r1*13.))){vec3 cu=mix(vec3(.42,.4,.36),.5+.5*cos(6.28*(r2*2.3+vec3(0.,.33,.67))),.3);
+                  alb=cu*.4*(.8+.2*step(.5,fract(wX*19.))*near(.03));glass=.25*fw+1.-fw;if(fw<1.)alb=mix(vec3(.012,.014,.016),alb,fw);}}
+              else if(glass<.05){
+                float below=-wH-wY;
+                if(wX<8.&&style!=1){
+                  if(wY>wH&&wY<wH+.1&&wX<wW+.1)alb*=1.-.45*ff;
+                  if(below>.07&&below<.17&&wX<wW+.16)alb=mix(alb,vec3(.56,.54,.5),ff);
+                  else if(below>=.17&&wX<wW+.12)alb*=1.-.3*(1.-smoothstep(.17,1.25,below))*smoothstep(.3,.68,vn(vec2(u*11.,v*.55)+sd))*fw;}
+                float drip=smoothstep(.5,.9,vn(vec2(u*2.7,v*.13)+sd*1.7))*smoothstep(.32,.7,vn(vec2(u*.31,v*.05)+sd));
+                alb*=(1.-.24*drip*fw)*(.93+.14*vn(vec2(u*.11,v*.09)+sd*3.));
+                if(style==0||style==3)alb*=1.-.16*(1.-smoothstep(0.,.07,fv))*fw;}}}
+#endif
           /* night: some windows lit, warm or cool; offices light whole floors; now and then a TV's flicker */
           if(glass>0.){float fr=.38*(style==2?.55:1.);bool on=style==2?(h12(vec2(fi,sd*7.))<fr*.7?r1<.88:r1<fr*.25):r1<fr;
             if(on){vec3 wc=mix(vec3(1.,.62,.3),vec3(.8,.9,1.),step(.62,r2))*mix(.55,1.,h12(vec2(r1*91.,3.)));
@@ -23181,7 +23239,7 @@ window.__mlt={MLT,MLT2,ML_PLAY};
    stay out of the menus. The build's name in the corner, so you can tell which one you opened. On the phone's
    driving screen: no N2O, O/D OFF, REAR or HORN buttons (his rule: every button has to earn its place).
    ===================================================================================== */
-const ML_BUILD='Redline County · One Map 6 · The Great Dune · Look 4';
+const ML_BUILD='Redline County · One Map 6 · The Great Dune · Look 5';
 /* (Redline County) the places a drive starts: [x, z, heading] (heading 0 east, a quarter turn north) */
 const RC_STARTS=[{id:'town',name:'Downtown',at:()=>[58,95,-PI/2]},{id:'trail',name:'Trailhead',at:()=>[HOME[0],HOME[1],HOME[2]]},
   {id:'salt',name:'Salt flats',at:()=>[-220,-1860,PI/2]},{id:'dunes',name:'Dunes',at:()=>[260,1790,-PI/2]},
