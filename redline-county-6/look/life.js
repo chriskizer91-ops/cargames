@@ -43,8 +43,18 @@
      parking meters, all a stride in from the kerb. Found from the ground alone: a spot on concrete with tarmac
      within three metres on exactly one side is beside a street. Corners are left clear, and so are wide pads (a
      forecourt, a yard): furniture only where the pavement has a building or other ground behind it.
+   LOOK PASS 7, THE SWITCH. Settings has Added detail: Full, Light or Off, kept between visits.
+   - Full: everything above.
+   - Light: the plants and loose rock at about half their number and two thirds their reach, and no close tree's
+     own leaves. Solid things are untouched: they are never thinned.
+   - Off: nothing above is drawn and nothing above is solid. The street furniture and the boulders go, and can be
+     driven through where they stood. Switching back grows it all again.
+   The repainted surfaces (the sand's ripples, the salt's ridges, the snow, the bark, the town's walls and roads)
+   are part of the ground's own shading and stay on at every setting; the game's Graphics tier already leaves their
+   fine parts out on Mobile and Low.
    Switched off with the trees (Dev: off.trees), solid things too. window.__rcLife has the counts.
    ===================================================================================== */
+const RCLOOK={v:'full'};try{const v=store.get('rc-look','full');RCLOOK.v=v==='light'||v==='off'?v:'full';}catch(e){}
 const RCLIFE={plots:new Map(),hol:new Map(),mar:new Map(),cols:new Map(),base:null,solid:0,forms:null,tris:0,n:0,ms:0,made:0,g:{y:0,n:[0,1,0],surf:''},active:false};
 function rcLifeForms(){
   const rng=mulberry(0x51a7e3),r=(a,b)=>a+(b-a)*rng(),co=Math.cos,si=Math.sin,forms=[];
@@ -341,10 +351,11 @@ function rcLifePlot(pi,pj){
 const RCLIFE_KIND=[0,1,2,3,4,5,6];
 function rcLifePrepare(cam){
   const A=RCLIFE;A.tris=0;A.n=0;A.active=false;
-  if(DEVW.off.trees&&A.plots.size){for(const q of A.plots.values())rcSolidDrop(q);A.plots.clear();}
-  if(!cam||!WORLD.ready||DEVW.off.trees)return;
+  const gone=DEVW.off.trees||RCLOOK.v==='off',lite=RCLOOK.v==='light';
+  if(gone&&A.plots.size){for(const q of A.plots.values())rcSolidDrop(q);A.plots.clear();}
+  if(!cam||!WORLD.ready||gone)return;
   const t0=performance.now(),e=cam.eye,F=frustum(cam.VPw),lvl=GFX.level;
-  const R=lvl==='mobile'?60:lvl==='low'?85:lvl==='medium'?115:lvl==='ultra'?185:150,thin=lvl==='mobile'?.55:lvl==='low'?.75:1;
+  const R=(lvl==='mobile'?60:lvl==='low'?85:lvl==='medium'?115:lvl==='ultra'?185:150)*(lite?.66:1),thin=(lvl==='mobile'?.55:lvl==='low'?.75:1)*(lite?.5:1);
   const P=A.forms||(A.forms=rcLifeForms()),L=A.plots;for(const b of P)b.n=0;
   const RS=Math.max(R,140),ci=Math.floor(e[0]/16),cj=Math.floor(e[2]/16),rr=Math.ceil(RS/16);let made=0;
   for(let dj=-rr;dj<=rr;dj++)for(let di=-rr;di<=rr;di++){
@@ -442,7 +453,7 @@ function rcTwigForms(){
 function rcTwigPrepare(cam){
   const A=RCTW;A.n=0;A.tris=0;A.active=false;
   const lvl=GFX.level,R=lvl==='medium'?16:lvl==='high'?22:lvl==='ultra'?30:0;
-  if(!R||!cam||!WORLD.ready||DEVW.off.trees||!TREES.shapes)return;
+  if(!R||!cam||!WORLD.ready||DEVW.off.trees||RCLOOK.v!=='full'||!TREES.shapes)return;
   const P=A.forms||(A.forms=rcTwigForms()),e=cam.eye,CL=chunkList();for(const b of P)b.n=0;
   for(let i=0;i<CL.length;i++){const c=CL[i],T=c.st&&c.st.trees;if(!T||!T.length)continue;
     const bx=bx0(c.x0,e[0]),bz=bx0(c.z0,e[2]);if(bx*bx+bz*bz>(R+6)*(R+6))continue;
@@ -462,3 +473,9 @@ window.__rcTwig=()=>({n:RCTW.n,tris:RCTW.tris,forms:RCTW.forms?RCTW.forms.map(b=
 window.__rcSolids=(d=60)=>{const t=GAME.car,out=[];for(const q of RCLIFE.plots.values())if(q.sol)for(const o of q.sol){const r=Math.hypot(o.x-t.p[0],o.z-t.p[2]);if(r<d)out.push([+r.toFixed(1),+o.x.toFixed(2),+o.z.toFixed(2),o.r,+(o.top-t.p[1]).toFixed(2)]);}return out.sort((a,b)=>a[0]-b[0]).slice(0,12);};
 /* (for the tools: does the physics find something solid at this point, how deep in, and which way is out) */
 window.__rcWall=(x,y,z)=>{const o={pen:0,n:[0,0,0]},hit=RANCH.world.wall([x,y,z],o);return hit?[true,+o.pen.toFixed(3),[+o.n[0].toFixed(2),+o.n[2].toFixed(2)]]:[false];};
+/* the Settings control (the menu's markup has its row; 62_menu's segButtons makes the buttons) */
+function rcLookMark(){const h=$('sLook');if(h)for(const el of h.children)el.setAttribute('aria-pressed',el.dataset.v===RCLOOK.v?'true':'false');
+  const p=$('sLookHint');if(p)p.textContent=RCLOOK.v==='off'?'Off: none of the added plants, rocks, close-up leaves or street furniture is drawn, and none of it is solid. The repainted ground and walls stay.':RCLOOK.v==='light'?'Light: about half the plants and loose rock, from nearer, and no close-up leaves on trees. Solid things (street furniture, boulders) stay as they are.':'Full: plants on the sand and at the salt\u2019s edge, rock on the Great Dune, real leaves on trees close to you, street furniture in town. If the game runs slowly, try Light, then Off.';}
+function rcLookUI(){const h=$('sLook');if(!h||h.children.length)return;
+  segButtons(h,[['full','Full'],['light','Light'],['off','Off']],v=>{RCLOOK.v=v;try{store.set('rc-look',v);}catch(e){}rcLookMark();try{say('Added detail: '+(v==='off'?'Off':v==='light'?'Light':'Full'),1.4);}catch(e){}});rcLookMark();}
+window.__rcLook=v=>{if(v){const el=[...($('sLook')||{children:[]}).children].find(e=>e.dataset.v===v);if(el)el.click();}return RCLOOK.v;};

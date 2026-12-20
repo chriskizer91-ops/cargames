@@ -2,7 +2,7 @@
 
 One map: the town, the high country round it, the salt flats, the white sand dunes, the pass and the Great Dune's summit. Drive it in the Rock & Mud or the stock SUV, or fly the bush plane.
 
-This folder holds the game as Christopher shared it on Dec 19, 2026, and six look passes on top of it: the dunes, the salt flats, the Great Dune's snow and rock, the high country's trees, the town's surfaces, then solid things.
+This folder holds the game as Christopher shared it on Dec 19, 2026, and seven look passes on top of it: the dunes, the salt flats, the Great Dune's snow and rock, the high country's trees, the town's surfaces, solid things, then a switch for all of it.
 
 ![Look 6, before and after](docs/pictures/look-6-before-and-after.jpg)
 
@@ -12,7 +12,7 @@ Open one of these in Chrome or Edge. Each is one file and needs no internet.
 
 | File | What it is |
 |---|---|
-| `build/Redline-County-6-The-Great-Dune-Look-6.html` | The game with look passes 1 to 6 (23.8 MB). Its corner label ends "Look 6". |
+| `build/Redline-County-6-The-Great-Dune-Look-7.html` | The game with look passes 1 to 7 (23.8 MB). Its corner label ends "Look 7". |
 | `original/Redline-County-6-The-Great-Dune.html` | The game exactly as shared (23.7 MB). |
 
 ## Look pass 1: the dunes (Dec 19, 2026)
@@ -156,6 +156,26 @@ Not tested: a boulder strike on the Dune (the physics sees boulders the same way
 
 Seen while testing, and there before this pass: driving along the Cactus Street pavement, the truck slows from 23 mph to a crawl near z = -75 with nothing of mine in the way. It does the same in the control copy.
 
+## Look pass 7: a switch for all of it (Dec 20, 2026)
+
+Settings has a new row, **Added detail**, with three choices. The choice is kept between visits.
+
+![The new Settings row](docs/pictures/look-7-settings-row.jpg)
+
+| Choice | What it does |
+|---|---|
+| Full | Everything the passes add. |
+| Light | About half the plants and loose rock, from nearer, and no close-up leaves on trees. Solid things stay as they are. |
+| Off | None of the added plants, rocks, close-up leaves or street furniture is drawn, and none of it is solid. Switching back grows it all again. |
+
+The repainted surfaces (the sand's ripples, the salt's ridges, the snow, the bark, the town's walls and roads) are part of the ground's own shading and stay on at every choice. The game's own Graphics setting already leaves their fine parts out on Mobile and Low.
+
+### Checked
+
+On Cactus Street: Full drew the furniture and the street tree was solid; Off drew nothing added, held no solid things and the tree was not solid; back to Full grew it again and the tree was solid again.
+
+Races, challenges, career and traffic are kept out of this build's menus, so no race or traffic route can meet the new street furniture here.
+
 Not yet tested on Christopher's laptop or Pixel 7a.
 
 ## How the look passes are kept
@@ -173,7 +193,7 @@ python3 look/build.py
 python3 look/build.py --check
 ```
 
-The first writes the build. The second builds in memory and compares with the file in `build/`; on Dec 19, 2026 they were the same, byte for byte. The Look 1 to 5 files are in this branch's history (commits `e02471c`, `31c748b`, `50690f9`, `67109e2` and `be356c8`). Every change must be found exactly once in the original, or the build stops and says which one.
+The first writes the build. The second builds in memory and compares with the file in `build/`; on Dec 19, 2026 they were the same, byte for byte. The Look 1 to 6 files are in this branch's history (commits `e02471c`, `31c748b`, `50690f9`, `67109e2`, `be356c8` and `c67bd14`). Every change must be found exactly once in the original, or the build stops and says which one.
 
 In the game, `window.__rcLife()` in the browser's console gives the count of each plant in view, `window.__rcTwig()` the close trees, and `window.__rcSolids()` the solid things near the truck.
 

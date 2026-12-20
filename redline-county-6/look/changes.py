@@ -70,7 +70,7 @@ ch(VSW,"""    /* (look pass 1) what grows on the sand (39.25): the verges' wind,
 """+VSW)
 
 # ---- 4. the build's name in the corner, so the two files can be told apart ------------------------------------
-ch("const ML_BUILD='Redline County · One Map 6 · The Great Dune';","const ML_BUILD='Redline County · One Map 6 · The Great Dune · Look 6';")
+ch("const ML_BUILD='Redline County · One Map 6 · The Great Dune';","const ML_BUILD='Redline County · One Map 6 · The Great Dune · Look 7';")
 
 # =================================================================================================================
 # LOOK PASS 2: THE SALT FLATS
@@ -275,3 +275,12 @@ ch(OLD,OLD+"""
 #endif""")
 OLD="if(wht>0.)ac=mix(ac,roadPaint(vec3(.6,.6,.58),wp),wht*(.75+.25*n3));if(yel>0.)ac=mix(ac,roadPaint(vec3(.58,.42,.07),wp),yel*(.75+.25*n3));"
 ch(OLD,"float pw=(.75+.25*n3)*(.5+.5*smoothstep(.2,.6,vn(wp*.6+vec2(9.,4.))));if(wht>0.)ac=mix(ac,roadPaint(vec3(.6,.6,.58),wp),wht*pw);if(yel>0.)ac=mix(ac,roadPaint(vec3(.58,.42,.07),wp),yel*pw);")
+
+# =================================================================================================================
+# LOOK PASS 7: A SWITCH FOR ALL OF IT, IN SETTINGS
+# =================================================================================================================
+OLD='<section><h2>Graphics</h2><div class="seg" id="mGfx" role="group" aria-label="Graphics"></div><p class="hint" id="mGfxHint"></p></section>'
+ch(OLD,OLD+"""
+      <section><h2>Added detail</h2><div class="seg" id="sLook" role="group" aria-label="Added detail"></div><p class="hint" id="sLookHint"></p></section>""")
+OLD="v=>{DEVW.hud=v;saveDev();rcHudMark();});rcHudMark();"
+ch(OLD,OLD+"rcLookUI();")
